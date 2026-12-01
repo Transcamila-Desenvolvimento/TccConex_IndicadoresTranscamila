@@ -9,7 +9,8 @@ classificação com pergunta atinge a meta daquele ciclo.
 def _percentual(soma: int, aplicaveis: int) -> int | None:
     if not aplicaveis:
         return None
-    return int((soma / aplicaveis) + 0.5)
+    # Trunca. Arredondar para cima fazia 99,7% virar 100% e aprovar a meta.
+    return int(soma / aplicaveis)
 
 
 def _situacao(classes: list[dict], ciclo: str) -> str:

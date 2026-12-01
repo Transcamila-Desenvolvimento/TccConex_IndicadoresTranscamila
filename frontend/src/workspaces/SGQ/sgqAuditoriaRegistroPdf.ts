@@ -113,10 +113,7 @@ function nomesAreas(norma: Norma, siglas: string[]): string {
 
 function textoResposta(resposta: SgqAuditoriaResposta | undefined): string {
   if (!resposta?.opcaoCodigo) return 'Sem resposta';
-  const base = resposta.opcaoTexto || resposta.opcaoCodigo;
-  if (resposta.destaque === 'forte') return `${base} · Ponto forte`;
-  if (resposta.destaque === 'fraco') return `${base} · Ponto fraco`;
-  return base;
+  return resposta.opcaoTexto || resposta.opcaoCodigo;
 }
 
 function textoObservacoes(resposta: SgqAuditoriaResposta | undefined): string {
@@ -142,7 +139,21 @@ interface PerguntaPdf {
   observacoes: string;
 }
 
-function listarPerguntas(dados: SgqAuditoriaExecucao): PerguntaPdf[] {
+function marcadaComoNao(resposta: SgqAuditoriaResposta | undefined): boolean {
+  if (!resposta?.opcaoCodigo) return false;
+  if (resposta.valor != null && resposta.valor <= 0) return true;
+  const texto = (resposta.opcaoTexto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+  return texto === 'nao';
+}
+
+function listarPerguntas(
+  dados: SgqAuditoriaExecucao,
+  aceita?: (resposta: SgqAuditoriaResposta | undefined) => boolean,
+): PerguntaPdf[] {
   const porPai = new Map<string, SgqNormaItem[]>();
   dados.itens.forEach((item) => {
     const chave = item.parentId ?? `norma:${item.normaId}`;
@@ -158,6 +169,10 @@ function listarPerguntas(dados: SgqAuditoriaExecucao): PerguntaPdf[] {
       const rotulo = [item.codigo, item.titulo].filter(Boolean).join(' ').trim();
       if (item.tipo === 'pergunta') {
         const resposta = respostas.get(item.id);
+        if (aceita && !aceita(resposta)) {
+          visitar(item.id, caminho, norma);
+          return;
+        }
         const classe = item.classificacao.trim() ? nomeClasse(norma, item.classificacao.trim()) : '';
         const areas = nomesAreas(norma, item.areas);
         perguntas.push({
@@ -179,6 +194,10 @@ function listarPerguntas(dados: SgqAuditoriaExecucao): PerguntaPdf[] {
 
   dados.normas.forEach((norma) => visitar(`norma:${norma.id}`, [], norma));
   return perguntas;
+}
+
+export function linhasPerguntasMarcadasNao(dados: SgqAuditoriaExecucao): Celula[][] {
+  return linhasDaTabela(listarPerguntas(dados, marcadaComoNao));
 }
 
 function linhasDaTabela(perguntas: PerguntaPdf[]): Celula[][] {
@@ -319,12 +338,10 @@ export async function downloadSgqAuditoriaRegistroPdf(dados: SgqAuditoriaExecuca
   const perguntas = listarPerguntas(dados);
   const respostas = new Map(dados.respostas.map((resposta) => [resposta.itemId, resposta]));
   const respondidas = dados.itens.filter((item) => item.tipo === 'pergunta' && respostas.get(item.id)?.opcaoCodigo).length;
-  const fortes = dados.respostas.filter((resposta) => resposta.destaque === 'forte').length;
-  const fracos = dados.respostas.filter((resposta) => resposta.destaque === 'fraco').length;
   doc.setFontSize(8.5);
   textColor(doc, MUTED);
   doc.text(
-    `${perguntas.length} perguntas · ${respondidas} respondidas · ${fortes} pontos fortes · ${fracos} pontos fracos`,
+    `${perguntas.length} perguntas · ${respondidas} respondidas`,
     margin,
     y + 2,
   );
