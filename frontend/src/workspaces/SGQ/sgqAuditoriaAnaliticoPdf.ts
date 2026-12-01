@@ -8,7 +8,6 @@ import {
   LinearScale,
   PieController,
   Tooltip,
-  type Plugin,
 } from 'chart.js';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -44,17 +43,14 @@ const RESULTADO_COR: Record<SgqResultadoSituacao, { fundo: Rgb; tinta: Rgb }> = 
 function desenharVeredito(doc: jsPDF, resultado: SgqResultadoAuditoria, x: number, y: number, largura: number): number {
   const situacao = resultado.reavaliacao;
   const cor = RESULTADO_COR[situacao];
-  const altura = 10;
+  const altura = 8;
   doc.setFillColor(cor.fundo[0], cor.fundo[1], cor.fundo[2]);
   doc.roundedRect(x, y, largura, altura, 1.2, 1.2, 'F');
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.5);
-  textColor(doc, cor.tinta);
-  doc.text('REAVALIAÇÃO', x + largura / 2, y + 3.6, { align: 'center' });
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text(RESULTADO_ROTULO[situacao], x + largura / 2, y + 7.6, { align: 'center' });
-  return altura + 4;
+  textColor(doc, cor.tinta);
+  doc.text(`Reavaliação · ${RESULTADO_ROTULO[situacao]}`, x + 4, y + 5.2);
+  return altura + 3;
 }
 
 const textColor = (doc: jsPDF, color: Rgb) => doc.setTextColor(color[0], color[1], color[2]);
@@ -69,10 +65,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function rotuloPlanejamento(item: { data: string; horaInicio: string; horaFim: string; atividade: string }): string {
-  if (!item.data || !item.horaInicio || !item.horaFim || !item.atividade.trim()) return '';
-  const hora = (valor: string) => valor.slice(0, 5).replace(':', 'h');
-  return `${formatarData(item.data)} - ${hora(item.horaInicio)} às ${hora(item.horaFim)} - ${item.atividade.trim()}`;
+function horaAgenda(valor: string): string {
+  return valor.slice(0, 5).replace(':', 'h');
 }
 
 function formatarData(iso: string): string {
@@ -135,39 +129,6 @@ function desenharLogo(doc: jsPDF, logo: HTMLImageElement | null, x: number, y: n
   doc.addImage(logo, 'PNG', x, y, largura, altura);
   return { w: largura, h: altura };
 }
-
-const rotuloPizzaPdf: Plugin<'pie'> = {
-  id: 'sgq-pdf-rotulo-pizza',
-  afterDatasetsDraw(chart) {
-    const { ctx } = chart;
-    const valores = (chart.data.datasets[0]?.data ?? []) as number[];
-    const total = valores.reduce((soma, valor) => soma + Number(valor || 0), 0);
-    if (!total) return;
-    const nomes = chart.data.labels ?? [];
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    chart.getDatasetMeta(0).data.forEach((arco, indice) => {
-      const valor = Number(valores[indice] ?? 0);
-      if (!valor) return;
-      const props = arco.getProps(['x', 'y', 'startAngle', 'endAngle', 'outerRadius'], true);
-      const abertura = props.endAngle - props.startAngle;
-      if (abertura < 0.28) return;
-      const meio = (props.startAngle + props.endAngle) / 2;
-      const raio = props.outerRadius * (abertura > Math.PI ? 0.52 : 0.68);
-      const x = props.x + Math.cos(meio) * raio;
-      const y = props.y + Math.sin(meio) * raio;
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '600 28px sans-serif';
-      ctx.fillText(`${valor} (${formatarRazao((valor / total) * 100)})`, x, y);
-      if (abertura > 1.1) {
-        ctx.font = '22px sans-serif';
-        ctx.fillText(String(nomes[indice] ?? ''), x, y - 32);
-      }
-    });
-    ctx.restore();
-  },
-};
 
 function grafico(
   tipo: 'bar' | 'pie',
@@ -348,8 +309,9 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
   y += 4 + escopo.length * 4.1 + 4;
 
   const encerrada = auditoria.status === 'concluida' && auditoria.questionarioConcluido;
-  if (encerrada) {
-    const consideracoes = doc.splitTextToSize(textoPlanoFormatado(auditoria.consideracoesFinais) || '—', contentWidth) as string[];
+  const textoConsideracoes = textoPlanoFormatado(auditoria.consideracoesFinais).trim();
+  if (encerrada && textoConsideracoes) {
+    const consideracoes = doc.splitTextToSize(textoConsideracoes, contentWidth) as string[];
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     textColor(doc, MUTED);
@@ -361,9 +323,11 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     y += 4 + consideracoes.length * 4.1 + 4;
   }
 
-  const cronograma = (auditoria.planejamento ?? []).map(rotuloPlanejamento).filter(Boolean);
+  const cronograma = (auditoria.planejamento ?? []).filter(
+    (item) => item.data && item.horaInicio && item.horaFim && item.atividade.trim(),
+  );
   if (cronograma.length) {
-    if (y + 12 > pageHeight - 18) {
+    if (y + 16 > pageHeight - 18) {
       doc.addPage();
       y = 18;
     }
@@ -371,20 +335,46 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     doc.setFontSize(7.5);
     textColor(doc, MUTED);
     doc.text('PLANEJAMENTO', margin, y);
-    y += 4.5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    textColor(doc, INK);
-    cronograma.forEach((linha) => {
-      const partes = doc.splitTextToSize(`•  ${linha}`, contentWidth) as string[];
-      if (y + partes.length * 4.2 > pageHeight - 18) {
+    y += 5;
+
+    const grupos = new Map<string, typeof cronograma>();
+    cronograma.forEach((item) => {
+      const lista = grupos.get(item.data) ?? [];
+      lista.push(item);
+      grupos.set(item.data, lista);
+    });
+
+    const larguraHora = 32;
+    const larguraAtividade = contentWidth - larguraHora;
+    grupos.forEach((itens, data) => {
+      if (y + 10 > pageHeight - 18) {
         doc.addPage();
         y = 18;
       }
-      doc.text(partes, margin, y);
-      y += partes.length * 4.2 + 1.2;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      textColor(doc, INK);
+      doc.text(formatarData(data), margin, y);
+      y += 4.2;
+      itens.forEach((item) => {
+        const horario = `${horaAgenda(item.horaInicio)} às ${horaAgenda(item.horaFim)}`;
+        const atividade = doc.splitTextToSize(item.atividade.trim(), larguraAtividade) as string[];
+        const altura = Math.max(3.8, atividade.length * 3.6);
+        if (y + altura > pageHeight - 18) {
+          doc.addPage();
+          y = 18;
+        }
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        textColor(doc, MUTED);
+        doc.text(horario, margin, y);
+        textColor(doc, INK);
+        doc.text(atividade, margin + larguraHora, y);
+        y += altura + 1.1;
+      });
+      y += 1.6;
     });
-    y += 3;
+    y += 2;
   }
 
   const linhasClasse = [...numeros.classes.entries()]
@@ -417,7 +407,7 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     columnStyles: { 0: { halign: 'left' } },
   });
   y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y;
-  y += 8;
+  y += 4;
 
   if (encerrada && dados.resultado) {
     if (y + 16 > pageHeight - 18) {
@@ -438,10 +428,28 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
       })),
     }, {
       indexAxis: 'y',
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 12 } } } },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            boxWidth: 22,
+            boxHeight: 14,
+            padding: 18,
+            color: '#1e2732',
+            font: { size: 28 },
+          },
+        },
+      },
       scales: {
-        x: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
-        y: { stacked: true },
+        x: {
+          stacked: true,
+          beginAtZero: true,
+          ticks: { precision: 0, color: '#1e2732', font: { size: 26 } },
+        },
+        y: {
+          stacked: true,
+          ticks: { color: '#1e2732', font: { size: 28 } },
+        },
       },
     }, 1400, Math.max(420, agregado.categorias.length * 70 + 160));
 
@@ -458,8 +466,10 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
         legend: {
           position: 'bottom',
           labels: {
-            boxWidth: 14,
-            font: { size: 20 },
+            boxWidth: 26,
+            boxHeight: 16,
+            padding: 18,
+            font: { size: 32 },
             generateLabels(chart: Chart<'pie'>) {
               const dataset = chart.data.datasets[0];
               const valores = (dataset?.data ?? []) as number[];
@@ -481,7 +491,7 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
           },
         },
       },
-    }, 900, 760, [rotuloPizzaPdf as unknown as Plugin]);
+    }, 900, 760);
 
     const idealBarra = Math.max(46, agregado.categorias.length * 12 + 20);
     const rodape = pageHeight - 14;
@@ -510,7 +520,7 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     doc.text('Respostas da auditoria', margin, y);
     const larguraPizza = 110;
     doc.addImage(pizza, 'PNG', margin + (contentWidth - larguraPizza) / 2, y + 3, larguraPizza, alturaPizza);
-    y += alturaPizza + 8;
+    y += alturaPizza + 16;
   }
 
   const relacaoNao = linhasPerguntasMarcadasNao(dados);
@@ -518,11 +528,18 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     doc.addPage();
     y = 18;
   }
+  const tituloNao = 'Não conformidades';
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   textColor(doc, INK);
-  doc.text('Não conformidades', margin, y);
-  y += 3;
+  doc.text(tituloNao, margin, y);
+  const inicioLinha = margin + doc.getTextWidth(tituloNao) + 2.6;
+  if (inicioLinha < right - 6) {
+    drawColor(doc, [168, 180, 194]);
+    doc.setLineWidth(0.35);
+    doc.line(inicioLinha, y - 1.45, right, y - 1.45);
+  }
+  y += 4;
   if (relacaoNao.length === 0) {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(9);
@@ -535,7 +552,11 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
       tableWidth: contentWidth,
       theme: 'grid',
       head: [['Código', 'Pergunta', 'Classificação', 'Resposta', 'Evidência/justificativa']],
-      body: relacaoNao,
+      body: relacaoNao.map((linha) => (
+        linha.length > 2 && typeof linha[2] === 'string'
+          ? [linha[0], linha[1], linha[2].split('\n')[0], linha[3], linha[4]]
+          : linha
+      )),
       showHead: 'everyPage',
       styles: {
         font: 'helvetica',
