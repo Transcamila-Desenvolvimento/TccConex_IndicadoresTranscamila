@@ -4,14 +4,18 @@ Documentação técnica e funcional do ERP TCCConex, lida no código da `main` (
 
 O que está escrito aqui foi conferido em `backend/`, `frontend/`, `.github/workflows/` e `scripts/`. Quando um comportamento não pôde ser confirmado, a página diz **não identificado** ou **pendente de confirmação**. Em divergência, prevalece o código.
 
-## Como ler
+## Por onde começar
 
-- [Visão geral](introducao/visao-geral.md) descreve o que o sistema organiza.
-- [Arquitetura](arquitetura/visao-geral.md) mostra frontend, API e o App Service.
-- [APIs](api/convencoes.md) lista as rotas registradas em `urls.py`.
-- [Banco de dados](banco-de-dados/visao-geral.md) lista os models Django, sem consulta ao PostgreSQL de produção.
-- [Publicação](infraestrutura/publicacao-azure.md) descreve o deploy atual.
-- [Desenvolvimento](desenvolvimento/governanca-git.md) descreve branches, commits e pull requests.
+| Quero… | Abra |
+|---|---|
+| Achar um módulo, as telas e o caminho da API | [Mapa do sistema](modulos/mapa.md) |
+| Entender login, filial e permissão | [Permissões e filiais](regras-de-negocio/permissoes-e-filiais.md) |
+| Ver a rota HTTP de um recurso | [Referência de API](api/convencoes.md) |
+| Ver tabelas e colunas | [Modelos e tabelas](banco-de-dados/modelos.md) |
+| Subir o sistema neste computador | [Ambiente local](desenvolvimento/ambiente-local.md) |
+| Entender a publicação na Azure | [Publicação na Azure](infraestrutura/publicacao-azure.md) |
+
+Cada página em **Módulos** junta o ambiente, as telas do menu, a permissão e os links da API e do banco. O detalhe de cada rota HTTP continua na referência de API.
 
 ## Onde esta documentação vive
 

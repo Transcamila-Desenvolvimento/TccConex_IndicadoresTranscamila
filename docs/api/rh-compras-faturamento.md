@@ -2,7 +2,7 @@
 
 Cabeçalho autenticado: `Authorization: Bearer <jwt>` e `X-Prothon-Environment` igual ao `permission_module` da view.
 
-## RH
+## RH { #api-rh }
 
 Prefixo `/api/rh/`. Arquivo: `backend/apps/rh/urls.py`.
 
@@ -40,7 +40,7 @@ Ações confirmadas em `LoteMovimentacaoRHViewSet`:
 
 O lote é único por `mes` e `ano`. Há outras ações `@action` em `apps/rh/views.py` (histórico de PJ, importação de histórico, documentos). O `url_path`, quando não é declarado, é o nome do método.
 
-## Compras e Suprimentos
+## Compras e Suprimentos { #api-compras }
 
 Prefixo `/api/compras/`. Nenhuma view lida usa `permission_module = 'Compras'`. Estoque e uniforme usam `permission_module = 'Suprimentos'`. Suprimentos está em `GLOBAL_ENVIRONMENTS`.
 
@@ -53,7 +53,7 @@ Prefixo `/api/compras/`. Nenhuma view lida usa `permission_module = 'Compras'`. 
 
 `/api/caepi/` é `ConsultaCaepiView`, fora do prefixo de compras. Contrato da consulta externa: `apps/compras/views_caepi.py`.
 
-## Faturamento
+## Faturamento { #api-faturamento }
 
 Prefixo `/api/faturamento/`. Views lidas usam `permission_module = 'Faturamento'`. Faturamento é ambiente global. As views de nota de débito ainda declaram `permission_requires_filial = False`.
 

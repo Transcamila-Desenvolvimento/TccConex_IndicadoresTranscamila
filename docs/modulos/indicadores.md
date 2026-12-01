@@ -1,0 +1,28 @@
+# Indicadores
+
+Ambiente `Indicadores`, código `01`. A seleção de ambiente trata Indicadores como sessão sem filial (`GLOBAL_SESSION_ENVIRONMENTS`). As `APIView` do app declaram `permission_requires_filial = False`. Indicadores não está em `GLOBAL_ENVIRONMENTS` do backend; a isenção está na view.
+
+O menu não usa `ABA_ITEMS`. Cada indicador é uma chave em `INDICADOR_ITEMS` (`frontend/src/constants/indicadores.ts`). Lista vazia em `user.indicadores` libera todos. `INDICADORES_COM_FILIAL` contém só `movimentacao-rh`.
+
+## Telas
+
+Fonte: `IndicadoresWorkspace.tsx`. O prefixo é `/indicadores/`.
+
+| Indicador | Chave | Caminho |
+|---|---|---|
+| Fluxo de Caixa | `fluxo-caixa` | `/indicadores/fluxo-de-caixa` |
+| Meta de Faturamento | `meta-faturamento` | `/indicadores/logistica/meta-faturamento` |
+| Movimentação de RH | `movimentacao-rh` | `/indicadores/rh/movimentacao` |
+| Satisfação dos Clientes | `satisfacao-clientes` | `/indicadores/gestao-qualidade/satisfacao-clientes` |
+| Olho vivo na estrada | `olho-vivo` | `/indicadores/frota/olho-vivo` |
+
+A home é `/indicadores`. Chave não liberada redireciona para essa home.
+
+## API e dados
+
+A meta de faturamento é lida aqui e gravada em `PUT /api/logistica/metas-faturamento/`.
+
+| Assunto | Página |
+|---|---|
+| Rotas `/api/indicadores/` | [API Indicadores](../api/indicadores.md) |
+| Tabelas | [Modelos `indicadores`](../banco-de-dados/modelos.md#indicadores) |

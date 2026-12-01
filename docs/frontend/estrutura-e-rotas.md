@@ -2,6 +2,8 @@
 
 Fonte: `frontend/src/routes/AppRoutes.tsx`. A interface usa React Router. Workspaces carregam com lazy loading.
 
+As telas de dentro de cada ambiente estão no [Mapa do sistema](../modulos/mapa.md). Esta página fica com a sessão e o encaixe dos workspaces.
+
 ## Rotas públicas e de sessão
 
 | Caminho | Tela |

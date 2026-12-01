@@ -2,7 +2,7 @@
 
 Cabeçalho autenticado nas views de módulo: `Authorization: Bearer <jwt>` e `X-Prothon-Environment`. Frota também exige `X-Prothon-Filial`.
 
-## Comercial
+## Comercial { #api-comercial }
 
 Prefixo `/api/comercial/`. Comercial está em `GLOBAL_ENVIRONMENTS`.
 
@@ -14,7 +14,7 @@ Ações com `url_path` em `apps/comercial/views.py`: `validacao-resumo`, `consul
 
 O método e o corpo de cada ação estão no `@action` e no serializer da view. Endereço e distância usam `GOOGLE_MAPS_API_KEY`. O comentário do exemplo de ambiente diz que, sem a chave, o sistema usa OpenStreetMap.
 
-## Frota
+## Frota { #api-frota }
 
 Prefixo `/api/frota/`. Frota exige filial na sessão. Várias views ainda exigem aba.
 
@@ -40,7 +40,7 @@ Prefixo `/api/frota/`. Frota exige filial na sessão. Várias views ainda exigem
 
 `UsuarioMotorista` guarda a senha no próprio model. O login do motorista não é o `POST /api/auth/login/`.
 
-## Logística
+## Logística { #api-logistica }
 
 Prefixo `/api/logistica/`. As duas views usam `permission_module = 'Logística'`.
 
@@ -52,13 +52,13 @@ Prefixo `/api/logistica/`. As duas views usam `permission_module = 'Logística'`
 
 `MetaFaturamentoConfigView` declara `permission_requires_filial = False`.
 
-## Marketing
+## Marketing { #api-marketing }
 
 Prefixo `/api/marketing/`. `campanhas/` mais `drive/status/`, `drive/browse/`, `drive/thumbnail/` e `drive/preview/`.
 
 Ações de campanha lidas no código: `quadro`, `mover-status`, `membros`, `membros/remover`, `atribuir-me`, `participar`, `comentarios`, `midias`, `midias/remover`.
 
-## Auditoria, arquivos, notificações e Camilo
+## Auditoria, arquivos, notificações e Camilo { #api-plataforma }
 
 | Prefixo | Caminhos lidos |
 |---|---|

@@ -9,12 +9,14 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  custom_dir: overrides
   language: pt
+  logo: assets/logo-tccconex.png
+  favicon: assets/favicon.png
   features:
     - navigation.instant
     - navigation.tracking
     - navigation.sections
-    - navigation.expand
     - navigation.top
     - search.suggest
     - search.highlight
@@ -23,18 +25,24 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Modo escuro
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Modo claro
+
+extra:
+  generator: false
+
+extra_css:
+  - stylesheets/extra.css
 
 plugins:
   - search:
@@ -55,22 +63,34 @@ markdown_extensions:
 
 nav:
   - Início: index.md
-  - Introdução:
+  - Mapa do sistema: modulos/mapa.md
+  - Módulos:
+      - Administração: modulos/administracao.md
+      - Financeiro: modulos/financeiro.md
+      - Indicadores: modulos/indicadores.md
+      - Compras e Suprimentos: modulos/compras-suprimentos.md
+      - RH: modulos/rh.md
+      - Faturamento: modulos/faturamento.md
+      - SGQ: modulos/sgq.md
+      - Marketing: modulos/marketing.md
+      - Logística: modulos/logistica.md
+      - Frota: modulos/frota.md
+      - Comercial: modulos/comercial.md
+      - CamiloIA: modulos/camilo.md
+      - Auditoria e avisos: modulos/auditoria-notificacoes.md
+  - Plataforma:
       - Visão geral: introducao/visao-geral.md
-      - Módulos: introducao/modulos.md
+      - Ambientes e apps: introducao/modulos.md
       - Usuários e perfis: introducao/usuarios-e-perfis.md
       - Glossário: introducao/glossario.md
-  - Arquitetura:
-      - Visão geral: arquitetura/visao-geral.md
+      - Arquitetura: arquitetura/visao-geral.md
       - Tecnologias: arquitetura/tecnologias.md
       - Fluxo de dados: arquitetura/fluxo-de-dados.md
-  - Backend:
-      - Módulos: backend/modulos.md
-      - Autenticação e erros: backend/autenticacao-e-erros.md
-  - Frontend:
-      - Estrutura e rotas: frontend/estrutura-e-rotas.md
+      - Rotas da interface: frontend/estrutura-e-rotas.md
       - Estado e permissões: frontend/estado-e-permissoes.md
-  - APIs:
+      - Apps e erros: backend/modulos.md
+      - Autenticação no backend: backend/autenticacao-e-erros.md
+  - Referência de API:
       - Convenções: api/convencoes.md
       - Autenticação e usuários: api/autenticacao.md
       - Financeiro: api/financeiro.md
@@ -85,13 +105,12 @@ nav:
       - Permissões e filiais: regras-de-negocio/permissoes-e-filiais.md
       - Regras comprovadas: regras-de-negocio/regras-comprovadas.md
   - Integrações: integracoes/visao-geral.md
-  - Infraestrutura:
+  - Publicação e desenvolvimento:
+      - Ambiente local: desenvolvimento/ambiente-local.md
+      - Governança Git: desenvolvimento/governanca-git.md
       - Publicação na Azure: infraestrutura/publicacao-azure.md
       - Variáveis de ambiente: infraestrutura/variaveis-de-ambiente.md
       - Recuperação: infraestrutura/recuperacao.md
       - Guia de implantação existente: DEPLOY_AZURE.md
-  - Desenvolvimento:
-      - Ambiente local: desenvolvimento/ambiente-local.md
-      - Governança Git: desenvolvimento/governanca-git.md
-  - Manutenção: manutencao/documentacao.md
-  - Histórico: historico/versoes.md
+      - Manutenção desta central: manutencao/documentacao.md
+      - Histórico: historico/versoes.md
