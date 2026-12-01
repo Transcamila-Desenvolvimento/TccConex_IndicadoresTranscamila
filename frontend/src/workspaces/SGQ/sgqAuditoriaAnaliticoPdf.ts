@@ -136,7 +136,6 @@ function grafico(
   options: unknown,
   largura: number,
   altura: number,
-  plugins?: Plugin[],
 ): string {
   const canvas = document.createElement('canvas');
   canvas.width = largura;
@@ -144,7 +143,6 @@ function grafico(
   const chart = new Chart(canvas, {
     type: tipo,
     data: data as never,
-    plugins,
     options: {
       ...(options as object),
       animation: false,
