@@ -48,3 +48,20 @@
   height: 1.35rem;
   width: auto;
 }
+
+/* A barra de rolagem permanece cinza. O accent do tema pintava o hover de azul. */
+html,
+.md-sidebar__scrollwrap,
+.md-sidebar__scrollwrap:hover,
+.md-sidebar__scrollwrap:focus-within,
+.md-typeset pre > code:hover,
+.md-search__scrollwrap:hover {
+  scrollbar-color: var(--md-default-fg-color--lighter) transparent;
+}
+
+.md-sidebar__scrollwrap:hover::-webkit-scrollbar-thumb:hover,
+.md-sidebar__scrollwrap:focus-within::-webkit-scrollbar-thumb:hover,
+.md-typeset pre > code::-webkit-scrollbar-thumb:hover,
+.md-search__scrollwrap::-webkit-scrollbar-thumb:hover {
+  background-color: var(--md-default-fg-color--lighter);
+}

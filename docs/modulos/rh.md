@@ -1,5 +1,7 @@
 # RH
 
+O RH acompanha pessoas: lotes de movimentação, quadro de funcionários, histórico ligado a esses cadastros e a matriz de documentos. O quadro inclui Porto Alegre, além de Ibiporã, Rondonópolis e Paranaguá. O painel de movimentação em [Indicadores](indicadores.md) só lê esses dados.
+
 Ambiente `RH`, código `04`. Não exige filial na sessão. App Django: `rh`. Views lidas usam `permission_module = 'RH'`.
 
 ## Telas

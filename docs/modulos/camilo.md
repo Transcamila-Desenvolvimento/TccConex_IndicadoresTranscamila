@@ -1,8 +1,8 @@
 # CamiloIA
 
-Ambiente `CamiloIA`, código `11`. Não exige filial na sessão. Nomes antigos aceitos na normalização: `Agente Camilo AI` e `Só Camilo IA`. App Django: `camilo`.
+O CamiloIA é o chat interno. Ao abrir o ambiente, o código mostra o termo de uso e a conversa. A configuração do agente, no código da administração, fica em [Administração](administracao.md), na rota `/admin/camilo`. Sem `GEMINI_API_KEY`, o comentário do exemplo de ambiente diz que o chat avisa que o modelo não está configurado.
 
-A tela do ambiente monta `CamiloTermoUso` e o chat. O painel administrativo do Camilo é outra rota, em [Administração](administracao.md) (`/admin/camilo`).
+Ambiente `CamiloIA`, código `11`. Não exige filial na sessão. Nomes antigos aceitos na normalização: `Agente Camilo AI` e `Só Camilo IA`. App Django: `camilo`. A tela monta `CamiloTermoUso` e o chat.
 
 ## Telas
 
@@ -13,8 +13,6 @@ Fonte: `ABA_ITEMS` e `AgenteCamiloWorkspace.tsx`.
 | Chat | `/agente-camilo` |
 
 ## API e dados
-
-Sem `GEMINI_API_KEY`, o comentário do exemplo de ambiente diz que o chat avisa que o modelo não está configurado.
 
 | Assunto | Página |
 |---|---|

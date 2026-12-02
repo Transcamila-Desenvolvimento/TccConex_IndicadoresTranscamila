@@ -1,5 +1,7 @@
 # Indicadores
 
+Indicadores é um painel de leitura. As telas mostram fluxo de caixa, meta de faturamento, movimentação de RH, satisfação dos clientes e olho vivo na estrada. A gravação desses fatos continua nos módulos de origem: a meta mensal é gravada em Logística, o questionário do olho vivo na Frota, a pesquisa no SGQ. O envio do fluxo de caixa gerencial exige permissão do Financeiro.
+
 Ambiente `Indicadores`, código `01`. A seleção de ambiente trata Indicadores como sessão sem filial (`GLOBAL_SESSION_ENVIRONMENTS`). As `APIView` do app declaram `permission_requires_filial = False`. Indicadores não está em `GLOBAL_ENVIRONMENTS` do backend; a isenção está na view.
 
 O menu não usa `ABA_ITEMS`. Cada indicador é uma chave em `INDICADOR_ITEMS` (`frontend/src/constants/indicadores.ts`). Lista vazia em `user.indicadores` libera todos. `INDICADORES_COM_FILIAL` contém só `movimentacao-rh`.

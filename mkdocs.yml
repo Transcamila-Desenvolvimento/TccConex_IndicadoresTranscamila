@@ -63,6 +63,7 @@ markdown_extensions:
 
 nav:
   - Início: index.md
+  - Como funciona: como-funciona.md
   - Mapa do sistema: modulos/mapa.md
   - Módulos:
       - Administração: modulos/administracao.md

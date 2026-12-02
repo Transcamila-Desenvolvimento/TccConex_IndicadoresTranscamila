@@ -1,5 +1,7 @@
 # Marketing
 
+O Marketing acompanha campanhas no calendário da Transcamila. A API dessa tela inclui quadro, status, membros, comentários e mídias.
+
 Ambiente `Marketing`, código `07`. Não exige filial na sessão. App Django: `marketing`.
 
 ## Telas

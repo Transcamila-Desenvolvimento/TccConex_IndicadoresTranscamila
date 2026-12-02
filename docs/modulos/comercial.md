@@ -1,8 +1,8 @@
 # Comercial
 
-Ambiente `Comercial`, código `10`. Não exige filial na sessão. Comercial está em `GLOBAL_ENVIRONMENTS`. App Django: `comercial`.
+O Comercial monta a proposta: cadastro de clientes, tabela de frete, generalidades, ICMS por UF, parâmetros, composição de produtos, propostas e validação de clientes. Endereço e distância usam mapa. Com `GOOGLE_MAPS_API_KEY`, a API usa essa chave. O comentário do exemplo de ambiente diz que, sem a chave, o sistema usa OpenStreetMap.
 
-Endereço e distância usam `GOOGLE_MAPS_API_KEY`. O comentário do exemplo de ambiente diz que, sem a chave, o sistema usa OpenStreetMap.
+Ambiente `Comercial`, código `10`. Não exige filial na sessão. Comercial está em `GLOBAL_ENVIRONMENTS`. App Django: `comercial`.
 
 ## Telas
 

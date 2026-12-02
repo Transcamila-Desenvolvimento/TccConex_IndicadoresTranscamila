@@ -1,6 +1,6 @@
 # Auditoria e avisos
 
-Estes apps não são ambientes do seletor. Entram na sessão já autenticada.
+Auditoria, arquivos e avisos servem o restante do ERP. A auditoria registra ações. O filesystem lista e grava arquivos em `/api/fs/`. As notificações aparecem no aviso `/notificacao/:id` e no Web Push. Nenhum dos três é um ambiente do seletor: a pessoa já está autenticada quando os usa.
 
 | App | Prefixo | Onde aparece |
 |---|---|---|

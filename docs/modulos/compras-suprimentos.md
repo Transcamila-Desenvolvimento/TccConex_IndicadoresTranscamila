@@ -1,5 +1,7 @@
 # Compras e Suprimentos
 
+Estoque e uniforme ficam no ambiente Suprimentos: controle de papelaria, controle de uniformes e cadastros de consumidores, medidas e fornecedores. O ambiente Compras permanece no seletor, com a home. Os caminhos antigos de estoque dentro de Compras redirecionam para Suprimentos. Os dois usam o app Django `compras`. Não existe app `suprimentos`.
+
 São dois ambientes e um app Django.
 
 | Ambiente | Código | App | Permissão lida nas views de estoque e uniforme |

@@ -1,24 +1,23 @@
 # TCCConex
 
-Documentação técnica e funcional do ERP TCCConex, lida no código da `main` (`a429b12`) e nas configurações versionadas.
+Central de documentação do ERP interno da Transcamila. Ela explica como o sistema está organizado, o que cada ambiente faz, quais telas existem e onde estão a API, as tabelas e a publicação.
 
-O que está escrito aqui foi conferido em `backend/`, `frontend/`, `.github/workflows/` e `scripts/`. Quando um comportamento não pôde ser confirmado, a página diz **não identificado** ou **pendente de confirmação**. Em divergência, prevalece o código.
+Comece por [Como funciona](como-funciona.md). Depois abra o [Mapa do sistema](modulos/mapa.md) e entre no módulo que precisa entender.
 
-## Por onde começar
+## O que esta central responde
 
-| Quero… | Abra |
+| Pergunta | Onde está a resposta |
 |---|---|
-| Achar um módulo, as telas e o caminho da API | [Mapa do sistema](modulos/mapa.md) |
-| Entender login, filial e permissão | [Permissões e filiais](regras-de-negocio/permissoes-e-filiais.md) |
-| Ver a rota HTTP de um recurso | [Referência de API](api/convencoes.md) |
-| Ver tabelas e colunas | [Modelos e tabelas](banco-de-dados/modelos.md) |
-| Subir o sistema neste computador | [Ambiente local](desenvolvimento/ambiente-local.md) |
-| Entender a publicação na Azure | [Publicação na Azure](infraestrutura/publicacao-azure.md) |
+| Como a pessoa entra e o que cada área faz? | [Como funciona](como-funciona.md) |
+| Qual tela existe em cada ambiente? | [Mapa do sistema](modulos/mapa.md) |
+| Quem pode abrir um ambiente ou uma filial? | [Permissões e filiais](regras-de-negocio/permissoes-e-filiais.md) |
+| Qual o caminho HTTP de um recurso? | [Referência de API](api/convencoes.md) |
+| Quais colunas a tabela tem? | [Modelos e tabelas](banco-de-dados/modelos.md) |
+| Como subir o sistema neste computador? | [Ambiente local](desenvolvimento/ambiente-local.md) |
+| O que acontece no deploy da Azure? | [Publicação na Azure](infraestrutura/publicacao-azure.md) |
 
-Cada página em **Módulos** junta o ambiente, as telas do menu, a permissão e os links da API e do banco. O detalhe de cada rota HTTP continua na referência de API.
+## De onde vem o texto
 
-## Onde esta documentação vive
+O que está escrito foi conferido em `backend/`, `frontend/`, `.github/workflows/` e `scripts/`. Quando um comportamento não pôde ser confirmado, a página diz **não identificado** ou **pendente de confirmação**. Em divergência, prevalece o código.
 
-A fonte é a pasta `docs/` neste repositório. Ela compila com MkDocs Material (`mkdocs build` na raiz). Não há site público desta central. Publicar fora do Git depende de autorização explícita.
-
-Atualizar só a documentação não muda a funcionalidade. O workflow de deploy da aplicação ainda dispara em todo push na `main`, inclusive quando o commit mexe apenas em `docs/`. Separar esse gatilho altera a publicação existente e fica pendente de autorização.
+A fonte é a pasta `docs/` deste repositório. Ela compila com MkDocs Material. Não há site público desta central. O deploy do ERP, no push da `main`, republica a aplicação e não coloca esta documentação no App Service.

@@ -1,5 +1,7 @@
 # Administração
 
+A administração cadastra quem entra no ERP: usuário, papel, ambientes, filiais e rotinas visíveis. O mesmo ambiente tem o painel administrativo do Camilo. Só administrador (`role_id` `1`) abre este ambiente.
+
 Ambiente `Administração/Manutenção`, código `00`. Não exige filial na sessão. Nome antigo aceito na normalização: `Administração`.
 
 App Django: `accounts`. Painel do Camilo neste ambiente usa o app `camilo`.

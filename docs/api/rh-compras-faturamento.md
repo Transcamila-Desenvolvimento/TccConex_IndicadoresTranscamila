@@ -47,9 +47,12 @@ Prefixo `/api/compras/`. Nenhuma view lida usa `permission_module = 'Compras'`. 
 | Recurso | Tipo lido |
 |---|---|
 | `unidades/`, `setores/`, `colaboradores/`, `fornecedores/`, `itens/`, `uniformes/` | `ModelViewSet` |
-| `entradas/`, `saidas/`, `uniformes-entregas/`, `uniformes-movimentacoes/` | `ReadOnlyModelViewSet` |
+| `entradas/`, `saidas/`, `uniformes-movimentacoes/` | `ReadOnlyModelViewSet` |
+| `uniformes-entregas/` | `ReadOnlyModelViewSet`, com `POST` para registrar, `POST .../devolver/`, `POST devolucao-total/`, `GET por-colaborador/` e `GET em-posse/` |
 
 `Colaborador` deste app não é o `Colaborador` do RH. A unicidade do colaborador de compras é `setor` + `nome`. Uniforme é único por `nome` + `tamanho`.
+
+`POST uniformes-entregas/` exige a função `entregar-uniformes`. `POST .../devolver/` e `POST devolucao-total/` exigem `devolver-uniformes`.
 
 `/api/caepi/` é `ConsultaCaepiView`, fora do prefixo de compras. Contrato da consulta externa: `apps/compras/views_caepi.py`.
 

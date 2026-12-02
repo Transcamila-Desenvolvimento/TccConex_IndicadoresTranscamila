@@ -1,5 +1,7 @@
 # Financeiro
 
+O Financeiro opera o caixa e os relatórios importados. As telas cobrem calendário, inclusão de relatórios de contas a pagar, a receber e aging, saldos bancários, ajustes de caixa, faturamento importado e a caixinha. A leitura consolidada do fluxo de caixa fica no ambiente [Indicadores](indicadores.md). A tela **Faturamento** daqui (`/financeiro/billing`) não é o ambiente Faturamento.
+
 Ambiente `Financeiro`, código `02`. Não exige filial na sessão. App Django: `financeiro`. Permissão das views de negócio: `permission_module = 'Financeiro'`.
 
 ## Telas

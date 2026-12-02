@@ -1,5 +1,7 @@
 # Faturamento
 
+Este ambiente trata o envio de nota fiscal ao cliente, o controle de notas de débito e o cadastro de cliente usado nesses protocolos. Ele é diferente da tela Faturamento do [Financeiro](financeiro.md), que importa registros no app `financeiro`.
+
 Ambiente `Faturamento`, código `05`. Não exige filial na sessão. App Django: `faturamento`.
 
 Este ambiente é o de protocolos e notas de débito. A tela **Faturamento** dentro do Financeiro (`/financeiro/billing`) é outra rotina, no app `financeiro`.

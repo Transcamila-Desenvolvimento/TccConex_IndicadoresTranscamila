@@ -1,5 +1,9 @@
 # Mapa do sistema
 
+Depois do login, a pessoa escolhe um ambiente. O menu daquele ambiente é a lista de telas abaixo. SGQ e Frota também exigem filial na sessão. Os demais ambientes desta lista abrem sem essa escolha.
+
+Cada linha leva ao guia do módulo: o que a área faz, as telas, a permissão e os links da API e das tabelas. A explicação geral do fluxo está em [Como funciona](../como-funciona.md).
+
 Fonte dos ambientes: `ACTIVE_ENVIRONMENTS` e `ENVIRONMENT_CODES` em `frontend/src/constants/environments.ts`. A sessão exige filial quando o ambiente não está em `GLOBAL_SESSION_ENVIRONMENTS`. No código atual, isso vale para SGQ e Frota.
 
 As telas do menu estão em `ABA_ITEMS` (`frontend/src/constants/abas.ts`), com paridade declarada em `ABAS_POR_AMBIENTE` no backend. Indicadores usa `INDICADOR_ITEMS`, não `ABA_ITEMS`.

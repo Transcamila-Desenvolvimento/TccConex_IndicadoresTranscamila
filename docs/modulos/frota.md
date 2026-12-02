@@ -1,5 +1,7 @@
 # Frota
 
+A Frota registra o olho vivo na estrada, a gestão de desempenho (ocorrências, critérios e parâmetros) e os usuários motoristas. O motorista entra por um login próprio, separado do login do ERP. A sessão da equipe exige filial: Ibiporã ou Rondonópolis. O painel de olho vivo em [Indicadores](indicadores.md) lê o que foi respondido aqui.
+
 Ambiente `Frota`, código `09`. Exige filial na sessão. Filiais usadas: Ibiporã e Rondonópolis. App Django: `frota`. Várias views exigem também a aba.
 
 O login do motorista é `POST /api/frota/motoristas/login/`, com `AllowAny`. Não é o `POST /api/auth/login/`. `UsuarioMotorista` guarda a senha no próprio model.
