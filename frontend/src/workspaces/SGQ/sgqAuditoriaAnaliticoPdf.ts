@@ -8,7 +8,6 @@ import {
   LinearScale,
   PieController,
   Tooltip,
-  type Plugin,
 } from 'chart.js';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -17,6 +16,7 @@ import type { SgqAuditoriaExecucao, SgqNormaItem, SgqResultadoAuditoria, SgqResu
 import { SGQ_AUDITORIA_STATUS_LABEL } from '../../types/domain';
 import { textoPlanoFormatado } from './SGQEditorTexto';
 import { agregarRespostasAuditoria } from './SGQAuditoriaResultados';
+import { linhasPerguntasMarcadasNao } from './sgqAuditoriaRegistroPdf';
 
 Chart.register(ArcElement, BarController, BarElement, CategoryScale, LinearScale, PieController, Legend, Tooltip);
 
@@ -41,27 +41,16 @@ const RESULTADO_COR: Record<SgqResultadoSituacao, { fundo: Rgb; tinta: Rgb }> = 
 };
 
 function desenharVeredito(doc: jsPDF, resultado: SgqResultadoAuditoria, x: number, y: number, largura: number): number {
-  const ciclos: Array<[string, SgqResultadoSituacao]> = [
-    ['1ª avaliação', resultado.primeira],
-    ['Reavaliação', resultado.reavaliacao],
-  ];
-  const espaco = 3;
-  const larguraCaixa = (largura - espaco) / 2;
-  const altura = 10;
-  ciclos.forEach(([rotulo, situacao], indice) => {
-    const cor = RESULTADO_COR[situacao];
-    const esquerda = x + indice * (larguraCaixa + espaco);
-    doc.setFillColor(cor.fundo[0], cor.fundo[1], cor.fundo[2]);
-    doc.roundedRect(esquerda, y, larguraCaixa, altura, 1.2, 1.2, 'F');
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.5);
-    textColor(doc, cor.tinta);
-    doc.text(rotulo.toUpperCase(), esquerda + larguraCaixa / 2, y + 3.6, { align: 'center' });
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.text(RESULTADO_ROTULO[situacao], esquerda + larguraCaixa / 2, y + 7.6, { align: 'center' });
-  });
-  return altura + 4;
+  const situacao = resultado.reavaliacao;
+  const cor = RESULTADO_COR[situacao];
+  const altura = 8;
+  doc.setFillColor(cor.fundo[0], cor.fundo[1], cor.fundo[2]);
+  doc.roundedRect(x, y, largura, altura, 1.2, 1.2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  textColor(doc, cor.tinta);
+  doc.text(`Reavaliação · ${RESULTADO_ROTULO[situacao]}`, x + 4, y + 5.2);
+  return altura + 3;
 }
 
 const textColor = (doc: jsPDF, color: Rgb) => doc.setTextColor(color[0], color[1], color[2]);
@@ -74,6 +63,10 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     image.onerror = () => reject(new Error('logo'));
     image.src = src;
   });
+}
+
+function horaAgenda(valor: string): string {
+  return valor.slice(0, 5).replace(':', 'h');
 }
 
 function formatarData(iso: string): string {
@@ -137,47 +130,12 @@ function desenharLogo(doc: jsPDF, logo: HTMLImageElement | null, x: number, y: n
   return { w: largura, h: altura };
 }
 
-const rotuloPizzaPdf: Plugin<'pie'> = {
-  id: 'sgq-pdf-rotulo-pizza',
-  afterDatasetsDraw(chart) {
-    const { ctx } = chart;
-    const valores = (chart.data.datasets[0]?.data ?? []) as number[];
-    const total = valores.reduce((soma, valor) => soma + Number(valor || 0), 0);
-    if (!total) return;
-    const nomes = chart.data.labels ?? [];
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    chart.getDatasetMeta(0).data.forEach((arco, indice) => {
-      const valor = Number(valores[indice] ?? 0);
-      if (!valor) return;
-      const props = arco.getProps(['x', 'y', 'startAngle', 'endAngle', 'outerRadius'], true);
-      const abertura = props.endAngle - props.startAngle;
-      if (abertura < 0.28) return;
-      const meio = (props.startAngle + props.endAngle) / 2;
-      const raio = props.outerRadius * (abertura > Math.PI ? 0.52 : 0.68);
-      const x = props.x + Math.cos(meio) * raio;
-      const y = props.y + Math.sin(meio) * raio;
-      const pct = Math.round((valor / total) * 100);
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '600 28px sans-serif';
-      ctx.fillText(`${valor} (${pct}%)`, x, y);
-      if (abertura > 1.1) {
-        ctx.font = '22px sans-serif';
-        ctx.fillText(String(nomes[indice] ?? ''), x, y - 32);
-      }
-    });
-    ctx.restore();
-  },
-};
-
 function grafico(
   tipo: 'bar' | 'pie',
   data: unknown,
   options: unknown,
   largura: number,
   altura: number,
-  plugins?: Plugin[],
 ): string {
   const canvas = document.createElement('canvas');
   canvas.width = largura;
@@ -185,7 +143,6 @@ function grafico(
   const chart = new Chart(canvas, {
     type: tipo,
     data: data as never,
-    plugins,
     options: {
       ...(options as object),
       animation: false,
@@ -205,24 +162,51 @@ interface Faixa {
   respondidas: number;
   aplicaveis: number;
   soma: number;
+  sim: number;
+  nao: number;
+  naoAplicavel: number;
 }
 
 function faixaVazia(rotulo: string): Faixa {
-  return { rotulo, perguntas: 0, respondidas: 0, aplicaveis: 0, soma: 0 };
+  return { rotulo, perguntas: 0, respondidas: 0, aplicaveis: 0, soma: 0, sim: 0, nao: 0, naoAplicavel: 0 };
 }
 
 function acumular(faixa: Faixa, valor: number | null, respondeu: boolean) {
   faixa.perguntas += 1;
   if (!respondeu) return;
   faixa.respondidas += 1;
-  if (valor == null) return;
+  if (valor == null) {
+    faixa.naoAplicavel += 1;
+    return;
+  }
   faixa.aplicaveis += 1;
   faixa.soma += valor;
+  if (valor <= 0) faixa.nao += 1;
+  else faixa.sim += 1;
+}
+
+function ordemClassificacao(sigla: string, rotulo: string): number {
+  const texto = `${sigla} ${rotulo}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const codigo = sigla.trim().toUpperCase();
+  if (codigo === 'M' || texto.includes('mandat')) return 0;
+  if (codigo === 'I' || texto.includes('industri')) return 1;
+  if (codigo === 'D' || texto.includes('desej')) return 2;
+  return 3;
+}
+
+/** Trunca em uma casa. 100% e 0% só aparecem quando o valor é exatamente esse. */
+function formatarRazao(valor: number): string {
+  if (valor <= 0) return '0%';
+  if (valor >= 100) return '100%';
+  const casa = Math.floor(valor * 10) / 10;
+  const seguro = casa <= 0 ? 0.1 : casa;
+  const texto = Number.isInteger(seguro) ? String(seguro) : seguro.toFixed(1).replace('.', ',');
+  return `${texto}%`;
 }
 
 function pct(faixa: Faixa): string {
   if (!faixa.aplicaveis) return '—';
-  return `${Math.round(faixa.soma / faixa.aplicaveis)}%`;
+  return formatarRazao(faixa.soma / faixa.aplicaveis);
 }
 
 function resumir(dados: SgqAuditoriaExecucao) {
@@ -254,7 +238,7 @@ function resumir(dados: SgqAuditoriaExecucao) {
   };
   perguntas.forEach(marcar);
 
-  return { geral, classes, metas, fortes: dados.respostas.filter((item) => item.destaque === 'forte').length, fracos: dados.respostas.filter((item) => item.destaque === 'fraco').length };
+  return { geral, classes, metas };
 }
 
 export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecucao): Promise<void> {
@@ -300,8 +284,6 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     ['Filial', auditoria.filial || '—'],
     ['Conformidade', pct(numeros.geral)],
     ['Respostas', `${numeros.geral.respondidas} de ${numeros.geral.perguntas}`],
-    ['Pontos fortes', String(numeros.fortes)],
-    ['Pontos fracos', String(numeros.fracos)],
   ];
 
   const colW = (contentWidth - 8) / 2;
@@ -325,8 +307,9 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
   y += 4 + escopo.length * 4.1 + 4;
 
   const encerrada = auditoria.status === 'concluida' && auditoria.questionarioConcluido;
-  if (encerrada) {
-    const consideracoes = doc.splitTextToSize(textoPlanoFormatado(auditoria.consideracoesFinais) || '—', contentWidth) as string[];
+  const textoConsideracoes = textoPlanoFormatado(auditoria.consideracoesFinais).trim();
+  if (encerrada && textoConsideracoes) {
+    const consideracoes = doc.splitTextToSize(textoConsideracoes, contentWidth) as string[];
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     textColor(doc, MUTED);
@@ -338,52 +321,91 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     y += 4 + consideracoes.length * 4.1 + 4;
   }
 
-  const linhasClasse = [...numeros.classes.entries()].map(([sigla, faixa]) => {
-    const meta = numeros.metas.get(sigla);
-    return [
-      faixa.rotulo,
-      String(faixa.perguntas),
-      String(faixa.respondidas),
-      pct(faixa),
-      meta ? `${meta.primeira}%` : '—',
-      meta ? `${meta.reavaliacao}%` : '—',
-    ];
-  });
+  const cronograma = (auditoria.planejamento ?? []).filter(
+    (item) => item.data && item.horaInicio && item.horaFim && item.atividade.trim(),
+  );
+  if (cronograma.length) {
+    if (y + 16 > pageHeight - 18) {
+      doc.addPage();
+      y = 18;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    textColor(doc, MUTED);
+    doc.text('PLANEJAMENTO', margin, y);
+    y += 5;
+
+    const grupos = new Map<string, typeof cronograma>();
+    cronograma.forEach((item) => {
+      const lista = grupos.get(item.data) ?? [];
+      lista.push(item);
+      grupos.set(item.data, lista);
+    });
+
+    const larguraHora = 32;
+    const larguraAtividade = contentWidth - larguraHora;
+    grupos.forEach((itens, data) => {
+      if (y + 10 > pageHeight - 18) {
+        doc.addPage();
+        y = 18;
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      textColor(doc, INK);
+      doc.text(formatarData(data), margin, y);
+      y += 4.2;
+      itens.forEach((item) => {
+        const horario = `${horaAgenda(item.horaInicio)} às ${horaAgenda(item.horaFim)}`;
+        const atividade = doc.splitTextToSize(item.atividade.trim(), larguraAtividade) as string[];
+        const altura = Math.max(3.8, atividade.length * 3.6);
+        if (y + altura > pageHeight - 18) {
+          doc.addPage();
+          y = 18;
+        }
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        textColor(doc, MUTED);
+        doc.text(horario, margin, y);
+        textColor(doc, INK);
+        doc.text(atividade, margin + larguraHora, y);
+        y += altura + 1.1;
+      });
+      y += 1.6;
+    });
+    y += 2;
+  }
+
+  const linhasClasse = [...numeros.classes.entries()]
+    .sort(([siglaA, faixaA], [siglaB, faixaB]) => {
+      const ordem = ordemClassificacao(siglaA, faixaA.rotulo) - ordemClassificacao(siglaB, faixaB.rotulo);
+      return ordem || faixaA.rotulo.localeCompare(faixaB.rotulo, 'pt');
+    })
+    .map(([sigla, faixa]) => {
+      const meta = numeros.metas.get(sigla);
+      return [
+        faixa.rotulo,
+        String(faixa.perguntas),
+        String(faixa.naoAplicavel),
+        String(faixa.sim),
+        String(faixa.nao),
+        pct(faixa),
+        meta ? `${meta.reavaliacao}%` : '—',
+      ];
+    });
 
   autoTable(doc, {
     startY: y,
     margin: { left: margin, right: margin },
     tableWidth: contentWidth,
     theme: 'grid',
-    head: [['Classificação', 'Perguntas', 'Respondidas', 'Conformidade', 'Meta 1ª', 'Meta reavaliação']],
-    body: linhasClasse.length ? linhasClasse : [['Sem perguntas', '0', '0', '—', '—', '—']],
-    styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.6, textColor: INK, lineColor: LINE, lineWidth: 0.15 },
-    headStyles: { fillColor: HEAD_BG, textColor: INK, fontStyle: 'bold', fontSize: 8 },
+    head: [['Classificação', 'Requisitos', 'Não aplicável', 'Sim', 'Não', '% de conformidade', 'Meta de reavaliação']],
+    body: linhasClasse.length ? linhasClasse : [['Sem perguntas', '0', '0', '0', '0', '—', '—']],
+    styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 1.4, textColor: INK, lineColor: LINE, lineWidth: 0.15, halign: 'center' },
+    headStyles: { fillColor: HEAD_BG, textColor: INK, fontStyle: 'bold', fontSize: 7, halign: 'center' },
+    columnStyles: { 0: { halign: 'left' } },
   });
   y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y;
-  y += 6;
-
-  if (agregado.categorias.length && agregado.series.length) {
-    const colunasNumero = Object.fromEntries(
-      agregado.series.map((_, indice) => [indice + 1, { halign: 'center' as const }]),
-    );
-    autoTable(doc, {
-      startY: y,
-      margin: { left: margin, right: margin },
-      tableWidth: contentWidth,
-      theme: 'grid',
-      head: [['Classificação', ...agregado.series.map((serie) => serie.rotulo)]],
-      body: agregado.categorias.map((categoria) => [
-        categoria.rotulo,
-        ...agregado.series.map((serie) => String(categoria.contagens.get(serie.chave) ?? 0)),
-      ]),
-      styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.6, textColor: INK, lineColor: LINE, lineWidth: 0.15 },
-      headStyles: { fillColor: HEAD_BG, textColor: INK, fontStyle: 'bold', fontSize: 8, halign: 'center' },
-      columnStyles: { 0: { halign: 'left' }, ...colunasNumero },
-    });
-    y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y;
-    y += 8;
-  }
+  y += 4;
 
   if (encerrada && dados.resultado) {
     if (y + 16 > pageHeight - 18) {
@@ -404,10 +426,28 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
       })),
     }, {
       indexAxis: 'y',
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 12 } } } },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            boxWidth: 22,
+            boxHeight: 14,
+            padding: 18,
+            color: '#1e2732',
+            font: { size: 28 },
+          },
+        },
+      },
       scales: {
-        x: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
-        y: { stacked: true },
+        x: {
+          stacked: true,
+          beginAtZero: true,
+          ticks: { precision: 0, color: '#1e2732', font: { size: 26 } },
+        },
+        y: {
+          stacked: true,
+          ticks: { color: '#1e2732', font: { size: 28 } },
+        },
       },
     }, 1400, Math.max(420, agregado.categorias.length * 70 + 160));
 
@@ -424,8 +464,10 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
         legend: {
           position: 'bottom',
           labels: {
-            boxWidth: 14,
-            font: { size: 20 },
+            boxWidth: 26,
+            boxHeight: 16,
+            padding: 18,
+            font: { size: 32 },
             generateLabels(chart: Chart<'pie'>) {
               const dataset = chart.data.datasets[0];
               const valores = (dataset?.data ?? []) as number[];
@@ -433,9 +475,8 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
               const total = valores.reduce((soma, valor) => soma + Number(valor || 0), 0);
               return (chart.data.labels ?? []).map((label: unknown, index: number) => {
                 const valor = Number(valores[index] ?? 0);
-                const pct = total ? Math.round((valor / total) * 100) : 0;
                 return {
-                  text: `${label}: ${valor} (${pct}%)`,
+                  text: `${label}: ${valor} (${total ? formatarRazao((valor / total) * 100) : '0%'})`,
                   fillStyle: cores[index],
                   strokeStyle: cores[index],
                   fontColor: '#334155',
@@ -448,7 +489,7 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
           },
         },
       },
-    }, 900, 760, [rotuloPizzaPdf as unknown as Plugin]);
+    }, 900, 760);
 
     const idealBarra = Math.max(46, agregado.categorias.length * 12 + 20);
     const rodape = pageHeight - 14;
@@ -477,6 +518,69 @@ export async function downloadSgqAuditoriaAnaliticoPdf(dados: SgqAuditoriaExecuc
     doc.text('Respostas da auditoria', margin, y);
     const larguraPizza = 110;
     doc.addImage(pizza, 'PNG', margin + (contentWidth - larguraPizza) / 2, y + 3, larguraPizza, alturaPizza);
+    y += alturaPizza + 16;
+  }
+
+  const relacaoNao = linhasPerguntasMarcadasNao(dados);
+  if (y + 24 > pageHeight - 18) {
+    doc.addPage();
+    y = 18;
+  }
+  const tituloNao = 'Não conformidades';
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  textColor(doc, INK);
+  doc.text(tituloNao, margin, y);
+  const inicioLinha = margin + doc.getTextWidth(tituloNao) + 2.6;
+  if (inicioLinha < right - 6) {
+    drawColor(doc, [168, 180, 194]);
+    doc.setLineWidth(0.35);
+    doc.line(inicioLinha, y - 1.45, right, y - 1.45);
+  }
+  y += 4;
+  if (relacaoNao.length === 0) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(9);
+    textColor(doc, MUTED);
+    doc.text('Nenhuma não conformidade nesta auditoria.', margin, y + 4);
+  } else {
+    autoTable(doc, {
+      startY: y,
+      margin: { top: 18, right: margin, bottom: 14, left: margin },
+      tableWidth: contentWidth,
+      theme: 'grid',
+      head: [['Código', 'Pergunta', 'Classificação', 'Resposta', 'Evidência/justificativa']],
+      body: relacaoNao.map((linha) => (
+        linha.length > 2 && typeof linha[2] === 'string'
+          ? [linha[0], linha[1], linha[2].split('\n')[0], linha[3], linha[4]]
+          : linha
+      )),
+      showHead: 'everyPage',
+      styles: {
+        font: 'helvetica',
+        fontSize: 8,
+        cellPadding: 1.6,
+        textColor: INK,
+        lineColor: LINE,
+        lineWidth: 0.15,
+        overflow: 'linebreak',
+        valign: 'top',
+      },
+      headStyles: {
+        fillColor: HEAD_BG,
+        textColor: INK,
+        fontStyle: 'bold',
+        fontSize: 8,
+        valign: 'middle',
+      },
+      columnStyles: {
+        0: { cellWidth: 20 },
+        1: { cellWidth: 68 },
+        2: { cellWidth: 28 },
+        3: { cellWidth: 28 },
+        4: { cellWidth: contentWidth - 144 },
+      },
+    });
   }
 
   const agora = formatarDataHora(new Date().toISOString());

@@ -23,6 +23,16 @@ const SEM_CLASSE = '__sem_classe__';
 type Serie = { chave: string; rotulo: string; cor: string; ordem: number };
 type Categoria = { id: string; rotulo: string; contagens: Map<string, number> };
 
+function formatarPercentual(parte: number, total: number): string {
+  if (!total || parte <= 0) return '0%';
+  const valor = (parte / total) * 100;
+  if (valor >= 100) return '100%';
+  const casa = Math.floor(valor * 10) / 10;
+  const seguro = casa <= 0 ? 0.1 : casa;
+  const texto = Number.isInteger(seguro) ? String(seguro) : seguro.toFixed(1).replace('.', ',');
+  return `${texto}%`;
+}
+
 function encurtar(texto: string, limite: number) {
   return texto.length > limite ? `${texto.slice(0, limite).trimEnd()}…` : texto;
 }
@@ -252,7 +262,9 @@ const SGQAuditoriaResultados: React.FC<Props> = ({ auditoriaId }) => {
   }, [resumo]);
 
   const alturaGrafico = resumo ? Math.max(240, resumo.categorias.length * 32 + 72) : 240;
-  const progresso = resumo && resumo.total > 0 ? Math.round((resumo.respondidas / resumo.total) * 100) : 0;
+  const progresso = resumo && resumo.total > 0
+    ? (resumo.respondidas >= resumo.total ? 100 : Math.floor((resumo.respondidas / resumo.total) * 100))
+    : 0;
 
   return (
     <section className="sgq-aud-resultados" aria-label="Gráficos das respostas">
@@ -322,8 +334,7 @@ const SGQAuditoriaResultados: React.FC<Props> = ({ auditoriaId }) => {
                                 (soma, serie) => soma + (categoria?.contagens.get(serie.chave) ?? 0),
                                 0,
                               );
-                              const pct = totalCategoria ? Math.round((valor / totalCategoria) * 100) : 0;
-                              return ` ${item.dataset.label}: ${valor} (${pct}%)`;
+                              return ` ${item.dataset.label}: ${valor} (${formatarPercentual(valor, totalCategoria)})`;
                             },
                           },
                         },
@@ -393,8 +404,7 @@ const SGQAuditoriaResultados: React.FC<Props> = ({ auditoriaId }) => {
                           callbacks: {
                             label: (item) => {
                               const valor = Number(item.raw ?? 0);
-                              const pct = resumo.total ? Math.round((valor / resumo.total) * 100) : 0;
-                              return ` ${item.label}: ${valor} (${pct}%)`;
+                              return ` ${item.label}: ${valor} (${formatarPercentual(valor, resumo.total)})`;
                             },
                           },
                         },
