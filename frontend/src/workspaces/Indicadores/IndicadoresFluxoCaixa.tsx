@@ -540,7 +540,7 @@ const IndicadoresFluxoCaixa: React.FC = () => {
           {activeTab === 'visao-geral' && (
             <div className="meta-fat-chart-group">
               <div className="erp-card cashflow-chart-card">
-                <h2 className="cashflow-section-title">Evolução do Saldo Diário</h2>
+                <h2 className="cashflow-section-title">Evolução do fluxo de caixa</h2>
                 <CashflowChart daily={data.daily} />
               </div>
             </div>
