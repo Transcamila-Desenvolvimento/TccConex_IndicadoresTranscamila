@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import QueryDataPanel from '../../components/QueryDataPanel';
 import { branchesForModule } from '../../constants/filiais';
 import { useIndicadorOlhoVivo } from '../../hooks/useIndicadores';
 import type { OlhoVivoIndicadorFilial, OlhoVivoIndicadorMes } from '../../types/domain';
+import IndicadorCardCarousel from './CardCarousel';
 import IndicadoresOlhoVivoChart from './IndicadoresOlhoVivoChart';
+import { CardIcon, InfoTip } from './indicadorRefCard';
 
 const ANO_INICIAL = 2019;
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -34,6 +36,13 @@ const IndicadoresOlhoVivo: React.FC = () => {
   const resumo = data?.resumo;
   const filiais = data?.filiais ?? [];
   const comportamentos = data?.comportamentos ?? [];
+  const [filialGrade, setFilialGrade] = useState('');
+
+  useEffect(() => {
+    if (!filiais.some((item) => item.filial === filialGrade)) {
+      setFilialGrade(filiais[0]?.filial ?? '');
+    }
+  }, [filiais, filialGrade]);
 
   return (
     <div className="cashflow-page">
@@ -93,39 +102,95 @@ const IndicadoresOlhoVivo: React.FC = () => {
       >
         {resumo && (
           <>
-            <div className="cashflow-kpi-grid rh-ind-kpi-grid">
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Recorrências no ano</span>
-                <strong className="cashflow-kpi-value">{resumo.total.toLocaleString('pt-BR')}</strong>
-                <span className="cashflow-kpi-hint">{ano}</span>
-              </div>
-              {filiais.map((item) => (
-                <div className="cashflow-kpi-card" key={item.filial}>
-                  <span className="cashflow-kpi-label">{item.filial}</span>
-                  <strong className="cashflow-kpi-value">{item.total.toLocaleString('pt-BR')}</strong>
-                  <span className="cashflow-kpi-hint">{item.mesesRespondidos} de 12 meses</span>
+            <IndicadorCardCarousel resetKey={`${ano}-${filial}-${resumo.total}-${filiais.length}`}>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <circle cx="12" cy="12" r="8" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </CardIcon>
+                  <span>Recorrências no ano</span>
+                  <InfoTip text="Soma das recorrências registradas no ano, no recorte de filial selecionado." />
                 </div>
+                <div className="meta-fat-ref-main">
+                  <strong>{resumo.total.toLocaleString('pt-BR')}</strong>
+                </div>
+                <p className="meta-fat-ref-note">{ano}</p>
+              </article>
+              {filiais.map((item) => (
+                <article className="meta-fat-ref-card" key={item.filial}>
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path d="M4 20V8l8-4 8 4v12" />
+                        <path d="M9 20v-6h6v6" />
+                      </svg>
+                    </CardIcon>
+                    <span>{item.filial}</span>
+                    <InfoTip text={`Recorrências de ${item.filial} e quantos meses do ano já têm resposta.`} />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong>{item.total.toLocaleString('pt-BR')}</strong>
+                  </div>
+                  <p className="meta-fat-ref-note">{item.mesesRespondidos} de 12 meses</p>
+                </article>
               ))}
               {resumo.comportamentoDestaque && (
-                <div className="cashflow-kpi-card">
-                  <span className="cashflow-kpi-label">Mais recorrente</span>
-                  <strong className="cashflow-kpi-value">
-                    {resumo.comportamentoDestaque.recorrencia.toLocaleString('pt-BR')}
-                  </strong>
-                  <span className="cashflow-kpi-hint">{resumo.comportamentoDestaque.label}</span>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path d="M12 3.5 14.2 9H20l-4.6 3.6 1.8 5.4L12 14.8 6.8 18l1.8-5.4L4 9h5.8z" />
+                      </svg>
+                    </CardIcon>
+                    <span>Mais recorrente</span>
+                    <InfoTip text={`Comportamento com mais recorrências no recorte: ${resumo.comportamentoDestaque.label}.`} />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong>{resumo.comportamentoDestaque.recorrencia.toLocaleString('pt-BR')}</strong>
+                  </div>
+                  <p className="meta-fat-ref-note olho-vivo-ref-note">{resumo.comportamentoDestaque.label}</p>
+                </article>
+              )}
+            </IndicadorCardCarousel>
+
+            <div className="meta-fat-chart-group">
+              <IndicadoresOlhoVivoChart comportamentos={comportamentos} filiais={filiais} />
+
+              {filiais.length > 0 && (
+                <div className="erp-card cashflow-chart-card olho-vivo-ind-chart-card">
+                  <div className="olho-vivo-ind-cabecalho">
+                    <h2 className="cashflow-section-title">Mês a mês</h2>
+                    <p>O detalhe de uma filial por vez, na mesma ordem do ranking.</p>
+                  </div>
+                  {filiais.length > 1 && (
+                    <div className="olho-vivo-ind-abas" role="tablist" aria-label="Filial do detalhe">
+                      {filiais.map((item) => (
+                        <button
+                          key={item.filial}
+                          type="button"
+                          role="tab"
+                          aria-selected={item.filial === filialGrade}
+                          className={item.filial === filialGrade ? 'is-active' : undefined}
+                          onClick={() => setFilialGrade(item.filial)}
+                        >
+                          {item.filial.replace(' (Matriz)', '')}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {filiais.filter((item) => item.filial === filialGrade).map((item) => (
+                    <GradeFilial
+                      key={item.filial}
+                      filial={item}
+                      comportamentos={comportamentos}
+                    />
+                  ))}
                 </div>
               )}
             </div>
-
-            <IndicadoresOlhoVivoChart comportamentos={comportamentos} filiais={filiais} />
-
-            {filiais.map((item) => (
-              <GradeFilial
-                key={item.filial}
-                filial={item}
-                comportamentos={comportamentos}
-              />
-            ))}
           </>
         )}
       </QueryDataPanel>
@@ -138,11 +203,14 @@ const GradeFilial: React.FC<{
   comportamentos: { key: string; label: string }[];
 }> = ({ filial, comportamentos }) => {
   const meses = filial.meses;
+  const linhas = [...comportamentos].sort((a, b) => {
+    const totalA = filial.itens.find((item) => item.comportamento === a.key)?.recorrencia ?? 0;
+    const totalB = filial.itens.find((item) => item.comportamento === b.key)?.recorrencia ?? 0;
+    return totalB - totalA || a.label.localeCompare(b.label, 'pt');
+  });
 
   return (
-    <div className="cashflow-chart-card">
-      <h2 className="cashflow-section-title">{filial.filial}</h2>
-      <div className="olho-vivo-ind-scroll">
+    <div className="olho-vivo-ind-scroll">
         <table className="olho-vivo-ind-tabela">
           <thead>
             <tr>
@@ -154,7 +222,7 @@ const GradeFilial: React.FC<{
             </tr>
           </thead>
           <tbody>
-            {comportamentos.map((comportamento) => {
+            {linhas.map((comportamento) => {
               const anual = filial.itens.find((item) => item.comportamento === comportamento.key)?.recorrencia ?? 0;
               return (
                 <tr key={comportamento.key}>
@@ -184,7 +252,6 @@ const GradeFilial: React.FC<{
             </tr>
           </tfoot>
         </table>
-      </div>
     </div>
   );
 };

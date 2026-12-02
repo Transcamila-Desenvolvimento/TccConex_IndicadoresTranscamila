@@ -11,6 +11,14 @@ import {
 } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import type { SgqSatisfacaoPorFilial } from '../../types/domain';
+import { metaFatBar, metaFatLegend, metaFatScales, metaFatTooltip } from './metaFaturamentoChartStyle';
+
+const CORES = {
+  otimo: '#009974',
+  bom: '#3b82c4',
+  regular: '#e0a15a',
+  ruim: '#dc2626',
+};
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, BarController, Title, Tooltip, Legend);
 
@@ -25,34 +33,46 @@ const SgqFiliaisChart: React.FC<Props> = ({ porFilial }) => {
       {
         type: 'bar' as const,
         label: 'Ótimo',
-        data: porFilial.map((f) => (f.contagem.otimo > 0 ? f.contagem.otimo : null)),
-        backgroundColor: 'rgba(22, 163, 74, 0.85)',
-        borderRadius: 4,
-        minBarLength: 6,
+        data: porFilial.map((f) => f.contagem.otimo),
+        backgroundColor: CORES.otimo,
+        borderWidth: 0,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 28,
+        categoryPercentage: 0.7,
+        barPercentage: 0.85,
       },
       {
         type: 'bar' as const,
         label: 'Bom',
-        data: porFilial.map((f) => (f.contagem.bom > 0 ? f.contagem.bom : null)),
-        backgroundColor: 'rgba(14, 165, 233, 0.85)',
-        borderRadius: 4,
-        minBarLength: 6,
+        data: porFilial.map((f) => f.contagem.bom),
+        backgroundColor: CORES.bom,
+        borderWidth: 0,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 28,
+        categoryPercentage: 0.7,
+        barPercentage: 0.85,
       },
       {
         type: 'bar' as const,
         label: 'Regular',
-        data: porFilial.map((f) => (f.contagem.regular > 0 ? f.contagem.regular : null)),
-        backgroundColor: 'rgba(245, 158, 11, 0.85)',
-        borderRadius: 4,
-        minBarLength: 6,
+        data: porFilial.map((f) => f.contagem.regular),
+        backgroundColor: CORES.regular,
+        borderWidth: 0,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 28,
+        categoryPercentage: 0.7,
+        barPercentage: 0.85,
       },
       {
         type: 'bar' as const,
         label: 'Ruim',
-        data: porFilial.map((f) => (f.contagem.ruim > 0 ? f.contagem.ruim : null)),
-        backgroundColor: 'rgba(220, 38, 38, 0.85)',
-        borderRadius: 4,
-        minBarLength: 6,
+        data: porFilial.map((f) => f.contagem.ruim),
+        backgroundColor: CORES.ruim,
+        borderWidth: 0,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 28,
+        categoryPercentage: 0.7,
+        barPercentage: 0.85,
       },
     ],
   }), [porFilial]);
@@ -62,34 +82,25 @@ const SgqFiliaisChart: React.FC<Props> = ({ porFilial }) => {
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: {
-          usePointStyle: true,
-          pointStyle: 'circle' as const,
-          boxWidth: 8,
-          padding: 14,
-          font: { size: 11, family: 'inherit' },
-          color: '#64748b',
-        },
-      },
+      legend: metaFatLegend,
       tooltip: {
-        backgroundColor: '#0f172a',
-        titleFont: { size: 12, family: 'inherit' },
-        bodyFont: { size: 12, family: 'inherit' },
-        padding: 12,
+        ...metaFatTooltip,
+        callbacks: {
+          label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
+            `${ctx.dataset.label}: ${ctx.parsed.y ?? 0}`,
+        },
       },
     },
     scales: {
-      x: {
-        grid: { display: false },
-        ticks: { color: '#94a3b8', font: { size: 11 } },
-      },
+      x: metaFatScales.x,
       y: {
+        ...metaFatScales.y,
         beginAtZero: true,
-        grid: { color: 'rgba(226, 232, 240, 0.8)' },
-        ticks: { color: '#64748b', font: { size: 11 }, precision: 0 },
+        ticks: {
+          ...metaFatScales.y.ticks,
+          precision: 0,
+          callback: (val: string | number) => String(val),
+        },
       },
     },
   }), []);

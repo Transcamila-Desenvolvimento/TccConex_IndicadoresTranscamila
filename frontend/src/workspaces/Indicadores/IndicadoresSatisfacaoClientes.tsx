@@ -7,6 +7,8 @@ import {
   useIndicadorSgqSatisfacaoDetalhes,
   useSgqSatisfacaoActivityVersion,
 } from '../../hooks/useIndicadores';
+import IndicadorCardCarousel from './CardCarousel';
+import { CardIcon, InfoTip } from './indicadorRefCard';
 import SgqDistribuicaoChart from './SgqDistribuicaoChart';
 import SgqCriteriosChart from './SgqCriteriosChart';
 import SgqEvolucaoChart from './SgqEvolucaoChart';
@@ -301,68 +303,123 @@ const IndicadoresSatisfacaoClientes: React.FC = () => {
       >
         {data && (
           <>
-            <div className="cashflow-kpi-grid sgq-ind-kpi-grid">
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Total de Pesquisas</span>
-                <strong className="cashflow-kpi-value">{data.totalPesquisas.toLocaleString('pt-BR')}</strong>
-                <span className="cashflow-kpi-hint">{data.totalAvaliacoes.toLocaleString('pt-BR')} avaliações</span>
-              </div>
-              <div className={`cashflow-kpi-card ${data.percentual.otimo >= data.metaOtimo ? 'cashflow-kpi-card--in' : 'cashflow-kpi-card--out'}`}>
-                <span className="cashflow-kpi-label">% Ótimo</span>
-                <strong className="cashflow-kpi-value">
-                  {data.percentual.otimo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%
-                </strong>
-                <span className="cashflow-kpi-hint">Meta {data.metaOtimo}%</span>
-              </div>
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Score Médio</span>
-                <strong className="cashflow-kpi-value">
-                  {data.scoreMedio !== null && data.scoreMedio !== undefined ? data.scoreMedio.toFixed(2) : '—'}
-                </strong>
-                <span className="cashflow-kpi-hint">Escala 1 a 4</span>
-              </div>
-              <div className="cashflow-kpi-card cashflow-kpi-card--out">
-                <span className="cashflow-kpi-label">Pontos de Atenção</span>
-                <strong className="cashflow-kpi-value">{data.pontosAtencao.toLocaleString('pt-BR')}</strong>
-                <span className="cashflow-kpi-hint">Regular + Ruim</span>
-              </div>
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Não avaliou</span>
-                <strong className="cashflow-kpi-value">{data.totalRecusas.toLocaleString('pt-BR')}</strong>
-                <span className="cashflow-kpi-hint">Em branco ou recusa</span>
-              </div>
-            </div>
+            <IndicadorCardCarousel resetKey={`${filial}-${dataInicio}-${dataFim}-${data.totalPesquisas}`}>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <path d="M8 4h8a2 2 0 0 1 2 2v14l-6-3-6 3V6a2 2 0 0 1 2-2z" />
+                    </svg>
+                  </CardIcon>
+                  <span>Total de pesquisas</span>
+                  <InfoTip text="Quantidade de pesquisas de satisfação no período e o total de critérios avaliados." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong>{data.totalPesquisas.toLocaleString('pt-BR')}</strong>
+                </div>
+                <p className="meta-fat-ref-note">{data.totalAvaliacoes.toLocaleString('pt-BR')} avaliações</p>
+              </article>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <path d="M12 3.5 14.2 9H20l-4.6 3.6 1.8 5.4L12 14.8 6.8 18l1.8-5.4L4 9h5.8z" />
+                    </svg>
+                  </CardIcon>
+                  <span>% Ótimo</span>
+                  <InfoTip text={`Percentual de avaliações Ótimo sobre o total de avaliações. A meta do período é ${data.metaOtimo}%.`} />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong className={data.percentual.otimo >= data.metaOtimo ? 'is-positive' : 'is-negative'}>
+                    {data.percentual.otimo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%
+                  </strong>
+                </div>
+                <p className="meta-fat-ref-note">Meta {data.metaOtimo}%</p>
+              </article>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <path d="M4 19V5M4 19h16" />
+                      <path d="M8 15v-4M12 15V8M16 15v-2" />
+                    </svg>
+                  </CardIcon>
+                  <span>Score médio</span>
+                  <InfoTip text="Média das avaliações na escala de 1 (Ruim) a 4 (Ótimo)." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong>
+                    {data.scoreMedio !== null && data.scoreMedio !== undefined ? data.scoreMedio.toFixed(2) : '—'}
+                  </strong>
+                </div>
+                <p className="meta-fat-ref-note">Escala 1 a 4</p>
+              </article>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <path d="M12 4 3.5 19h17z" />
+                      <path d="M12 10v4M12 16.5v.5" />
+                    </svg>
+                  </CardIcon>
+                  <span>Pontos de atenção</span>
+                  <InfoTip text="Soma das avaliações Regular e Ruim no período." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong className={data.pontosAtencao > 0 ? 'is-negative' : undefined}>
+                    {data.pontosAtencao.toLocaleString('pt-BR')}
+                  </strong>
+                </div>
+                <p className="meta-fat-ref-note">Regular + Ruim</p>
+              </article>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <circle cx="12" cy="12" r="8" />
+                      <path d="M8.5 8.5 15.5 15.5" />
+                    </svg>
+                  </CardIcon>
+                  <span>Não avaliou</span>
+                  <InfoTip text="Pesquisas em branco ou em que o cliente recusou avaliar." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong>{data.totalRecusas.toLocaleString('pt-BR')}</strong>
+                </div>
+                <p className="meta-fat-ref-note">Em branco ou recusa</p>
+              </article>
+            </IndicadorCardCarousel>
 
-            <div className="rh-ind-charts-grid">
-              <div className="erp-card cashflow-chart-card">
-                <h2 className="cashflow-section-title">Distribuição das Avaliações</h2>
-                <SgqDistribuicaoChart contagem={data.contagem} />
-              </div>
-              <div className="erp-card cashflow-chart-card">
-                <h2 className="cashflow-section-title">Comparativo por Filial</h2>
-                <SgqFiliaisChart porFilial={data.porFilial} />
-              </div>
-              <div className="erp-card cashflow-chart-card rh-ind-chart-card--wide">
-                <h2 className="cashflow-section-title">Avaliações por Critério</h2>
-                <SgqCriteriosChart criterios={data.criterios} />
-              </div>
-              <div className="erp-card cashflow-chart-card rh-ind-chart-card--wide">
-                <h2 className="cashflow-section-title">Evolução Mensal</h2>
-                <SgqEvolucaoChart serie={data.serieMensal} />
-              </div>
-            </div>
-
-            <div className="erp-card reports-table-card cashflow-table-card" style={{ marginTop: '16px', flex: 'none', minHeight: 'auto' }}>
-              <h2 className="cashflow-section-title cashflow-section-title--table">Perfil das Avaliações</h2>
-              <div style={{ padding: '0 16px 16px' }}>
-                <SgqPerfilAvaliacoesTable criterios={data.criterios} />
-              </div>
-            </div>
-
-            <div className="erp-card reports-table-card cashflow-table-card" style={{ marginTop: '16px', flex: 'none', minHeight: 'auto' }}>
-              <h2 className="cashflow-section-title cashflow-section-title--table">Recorrências por Escopo</h2>
-              <div style={{ padding: '0 16px 16px' }}>
-                <SgqRecorrenciasEscopoTable grupos={data.recorrenciasEscopo ?? []} />
+            <div className="meta-fat-chart-group">
+              <div className="rh-ind-charts-grid">
+                <div className="erp-card cashflow-chart-card">
+                  <h2 className="cashflow-section-title">Distribuição das Avaliações</h2>
+                  <SgqDistribuicaoChart contagem={data.contagem} />
+                </div>
+                <div className="erp-card cashflow-chart-card">
+                  <h2 className="cashflow-section-title">Comparativo por Filial</h2>
+                  <SgqFiliaisChart porFilial={data.porFilial} />
+                </div>
+                <div className="erp-card cashflow-chart-card rh-ind-chart-card--wide">
+                  <h2 className="cashflow-section-title">Avaliações por Critério</h2>
+                  <SgqCriteriosChart criterios={data.criterios} />
+                </div>
+                <div className="erp-card cashflow-chart-card rh-ind-chart-card--wide">
+                  <h2 className="cashflow-section-title">Evolução Mensal</h2>
+                  <SgqEvolucaoChart serie={data.serieMensal} />
+                </div>
+                <div className="erp-card reports-table-card cashflow-table-card rh-ind-chart-card--wide">
+                  <h2 className="cashflow-section-title cashflow-section-title--table">Perfil das Avaliações</h2>
+                  <div style={{ padding: '0 16px 16px' }}>
+                    <SgqPerfilAvaliacoesTable criterios={data.criterios} />
+                  </div>
+                </div>
+                <div className="erp-card reports-table-card cashflow-table-card rh-ind-chart-card--wide">
+                  <h2 className="cashflow-section-title cashflow-section-title--table">Recorrências por Escopo</h2>
+                  <div style={{ padding: '0 16px 16px' }}>
+                    <SgqRecorrenciasEscopoTable grupos={data.recorrenciasEscopo ?? []} />
+                  </div>
+                </div>
               </div>
             </div>
           </>

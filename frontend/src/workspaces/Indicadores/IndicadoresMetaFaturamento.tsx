@@ -10,6 +10,8 @@ import MetaFaturamentoChart from './MetaFaturamentoChart';
 import MetaFaturamentoAcumuladoChart from './MetaFaturamentoAcumuladoChart';
 import MetaFaturamentoComparativoChart from './MetaFaturamentoComparativoChart';
 import MetaFaturamentoDiarioTable from './MetaFaturamentoDiarioTable';
+import { CardIcon, DeltaBadge, InfoTip } from './indicadorRefCard';
+import IndicadorCardCarousel from './CardCarousel';
 
 type MetaFatTab = 'visao-geral' | 'detalhe-diario';
 
@@ -44,14 +46,28 @@ function currentMonthStr(): string {
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-const formatPercent = (value: number | null | undefined, digits = 1) => {
-  if (value === null || value === undefined) return '—';
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toLocaleString('pt-BR', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })}%`;
-};
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const width = 220;
+  const height = 64;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const span = max - min || 1;
+  const coords = values.map((value, index) => ({
+    x: (index / (values.length - 1)) * width,
+    y: height - 8 - ((value - min) / span) * (height - 16),
+  }));
+  const points = coords.map((point) => `${point.x},${point.y}`).join(' ');
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  return (
+    <svg className="meta-fat-ref-spark" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={first.x} cy={first.y} r="3.2" fill="currentColor" />
+      <circle cx={last.x} cy={last.y} r="3.2" fill="currentColor" />
+    </svg>
+  );
+}
 
 const IndicadoresMetaFaturamento: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MetaFatTab>('visao-geral');
@@ -170,59 +186,151 @@ const IndicadoresMetaFaturamento: React.FC = () => {
           <>
             {activeTab === 'visao-geral' && (
               <>
-                <div className="cashflow-kpi-grid meta-fat-kpi-grid">
-                  <div className="cashflow-kpi-card">
-                    <span className="cashflow-kpi-label">Realizado do mês</span>
-                    <strong className="cashflow-kpi-value">{formatCurrency(summary.realizadoMes)}</strong>
-                    <span className="cashflow-kpi-hint">
-                      Meta {formatCurrency(summary.metaMes)} · {formatPercent(summary.percentualVsMetaMes)}
-                    </span>
-                  </div>
-                  <div className={`cashflow-kpi-card ${summary.metaSuperadaMes ? 'cashflow-kpi-card--in' : 'cashflow-kpi-card--out'}`}>
-                    <span className="cashflow-kpi-label">
-                      {summary.metaSuperadaMes ? 'Meta do mês superada em' : 'Falta para a meta do mês'}
-                    </span>
-                    <strong className="cashflow-kpi-value">{formatCurrency(Math.abs(summary.gapMetaMes))}</strong>
-                    <span className="cashflow-kpi-hint">
-                      {summary.diasUteisDecorridos}/{summary.diasUteis} dias úteis · meta/dia {formatCurrency(summary.metaDia)}
-                    </span>
-                  </div>
-                  <div className="cashflow-kpi-card">
-                    <span className="cashflow-kpi-label">Realizado acumulado</span>
-                    <strong className="cashflow-kpi-value">{formatCurrency(summary.realizadoAcumulado)}</strong>
-                    <span className="cashflow-kpi-hint">
-                      Meta acum. {formatCurrency(summary.metaAcumulada)} · {formatPercent(summary.percentualVsMetaAcumulada)}
-                    </span>
-                  </div>
-                  <div className={`cashflow-kpi-card ${summary.gapMetaAcumulada >= 0 ? 'cashflow-kpi-card--in' : 'cashflow-kpi-card--out'}`}>
-                    <span className="cashflow-kpi-label">
-                      {summary.gapMetaAcumulada >= 0 ? 'Acima da meta acumulada' : 'Abaixo da meta acumulada'}
-                    </span>
-                    <strong className="cashflow-kpi-value">{formatCurrency(Math.abs(summary.gapMetaAcumulada))}</strong>
-                    <span className="cashflow-kpi-hint">
-                      {summary.percentualMetaAno.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da meta anual
-                      ({formatCurrency(summary.metaAno)})
-                    </span>
-                  </div>
-                  <div className="cashflow-kpi-card">
-                    <span className="cashflow-kpi-label">Vs ano anterior</span>
-                    <strong className="cashflow-kpi-value">{formatPercent(summary.variacaoAnoAnteriorAcumulada)}</strong>
-                    <span className="cashflow-kpi-hint">
-                      Acum. ant. {formatCurrency(summary.realizadoAnoAnteriorAcumulado)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="meta-fat-filial-grid">
-                  {summary.porFilial.map((bucket) => (
-                    <div key={bucket.filial} className="meta-fat-filial-card">
-                      <span className="meta-fat-filial-label">{bucket.filial}</span>
-                      <strong className="meta-fat-filial-value">{formatCurrency(bucket.valor)}</strong>
-                      <span className="meta-fat-filial-hint">{bucket.percentual.toFixed(1)}% do mês</span>
+                <IndicadorCardCarousel resetKey={`${anoNum}-${mesNum}-${seriesMensal.length}-${summary.porFilial.length}`}>
+                  <article className="meta-fat-ref-card">
+                    <div className="meta-fat-ref-head">
+                      <CardIcon>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <rect x="3" y="6" width="18" height="13" rx="2" />
+                          <path d="M3 10h18M7 15h4" />
+                        </svg>
+                      </CardIcon>
+                      <span>Realizado do mês</span>
+                      <InfoTip text="Faturamento lançado no Financeiro neste mês, comparado com a meta mensal." />
                     </div>
-                  ))}
-                </div>
+                    <div className="meta-fat-ref-main">
+                      <strong>{formatCurrency(summary.realizadoMes)}</strong>
+                      <DeltaBadge value={summary.percentualVsMetaMes} />
+                    </div>
+                    <div className="meta-fat-ref-foot">
+                      <span>Meta do mês</span>
+                      <strong>{formatCurrency(summary.metaMes)}</strong>
+                    </div>
+                  </article>
 
+                  <article className="meta-fat-ref-card">
+                    <div className="meta-fat-ref-head">
+                      <CardIcon>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M4 16l5-5 3.5 3.5L20 7" />
+                          <path d="M14 7h6v6" />
+                        </svg>
+                      </CardIcon>
+                      <span>{summary.metaSuperadaMes ? 'Meta do mês superada em' : 'Falta para a meta do mês'}</span>
+                      <InfoTip text="Diferença entre o realizado do mês e a meta. Considera os dias úteis já decorridos e a meta por dia." />
+                    </div>
+                    <div className="meta-fat-ref-main">
+                      <strong className={summary.metaSuperadaMes ? 'is-positive' : undefined}>
+                        {formatCurrency(Math.abs(summary.gapMetaMes))}
+                      </strong>
+                    </div>
+                    <div className="meta-fat-ref-split">
+                      <div>
+                        <span>Dias úteis</span>
+                        <strong>{summary.diasUteisDecorridos}/{summary.diasUteis}</strong>
+                      </div>
+                      <div>
+                        <span>Meta por dia</span>
+                        <strong>{formatCurrency(summary.metaDia)}</strong>
+                      </div>
+                    </div>
+                  </article>
+
+                  <article className="meta-fat-ref-card">
+                    <div className="meta-fat-ref-head">
+                      <CardIcon>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M4 19V5M4 19h16" />
+                          <path d="M8 15v-3M12 15V8M16 15v-5" />
+                        </svg>
+                      </CardIcon>
+                      <span>Realizado acumulado</span>
+                      <InfoTip text="Soma do realizado de janeiro até o mês selecionado, comparada com a meta acumulada." />
+                    </div>
+                    <div className="meta-fat-ref-main">
+                      <strong>{formatCurrency(summary.realizadoAcumulado)}</strong>
+                      <DeltaBadge value={summary.percentualVsMetaAcumulada} />
+                    </div>
+                    <div className="meta-fat-ref-foot">
+                      <span>Meta acumulada</span>
+                      <strong>{formatCurrency(summary.metaAcumulada)}</strong>
+                    </div>
+                  </article>
+
+                  <article className="meta-fat-ref-card">
+                    <div className="meta-fat-ref-head">
+                      <CardIcon>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <circle cx="12" cy="12" r="8" />
+                          <path d="M12 8v4l2.5 2" />
+                        </svg>
+                      </CardIcon>
+                      <span>{summary.gapMetaAcumulada >= 0 ? 'Acima da meta acumulada' : 'Abaixo da meta acumulada'}</span>
+                      <InfoTip text="Diferença entre o realizado acumulado e a meta acumulada, e quanto isso representa da meta do ano." />
+                    </div>
+                    <div className="meta-fat-ref-main">
+                      <strong className={summary.gapMetaAcumulada >= 0 ? 'is-positive' : undefined}>
+                        {formatCurrency(Math.abs(summary.gapMetaAcumulada))}
+                      </strong>
+                    </div>
+                    <div className="meta-fat-ref-split">
+                      <div>
+                        <span>Da meta anual</span>
+                        <strong>{summary.percentualMetaAno.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</strong>
+                      </div>
+                      <div>
+                        <span>Meta anual</span>
+                        <strong>{formatCurrency(summary.metaAno)}</strong>
+                      </div>
+                    </div>
+                  </article>
+
+                  <article className="meta-fat-ref-card meta-fat-ref-card--chart">
+                    <div className="meta-fat-ref-head">
+                      <CardIcon>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M4 16c2-4 4-6 6-6s3 3 5 3 3-5 5-7" />
+                        </svg>
+                      </CardIcon>
+                      <span>Vs ano anterior</span>
+                      <InfoTip text="Variação do realizado acumulado contra o mesmo período do ano anterior. A linha mostra o realizado de cada mês." />
+                    </div>
+                    <Sparkline values={seriesMensal.map((item) => item.realizado)} />
+                    <div className="meta-fat-ref-split">
+                      <div>
+                        <span>Acumulado anterior</span>
+                        <strong>{formatCurrency(summary.realizadoAnoAnteriorAcumulado)}</strong>
+                      </div>
+                      <div>
+                        <span>Variação</span>
+                        <DeltaBadge value={summary.variacaoAnoAnteriorAcumulada} />
+                      </div>
+                    </div>
+                  </article>
+                  {summary.porFilial.map((bucket) => (
+                    <article key={bucket.filial} className="meta-fat-ref-card">
+                      <div className="meta-fat-ref-head">
+                        <CardIcon>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                            <path d="M4 20V8l8-4 8 4v12" />
+                            <path d="M9 20v-6h6v6" />
+                          </svg>
+                        </CardIcon>
+                        <span>{bucket.filial}</span>
+                        <InfoTip text={`Participação de ${bucket.filial} no realizado do mês.`} />
+                      </div>
+                      <div className="meta-fat-ref-main">
+                        <strong>{formatCurrency(bucket.valor)}</strong>
+                      </div>
+                      <div className="meta-fat-ref-foot">
+                        <span>Participação no mês</span>
+                        <strong>{bucket.percentual.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</strong>
+                      </div>
+                    </article>
+                  ))}
+                </IndicadorCardCarousel>
+
+                <div className="meta-fat-chart-group">
                 <div className="rh-ind-charts-grid">
                   <div className="erp-card cashflow-chart-card rh-ind-chart-card--wide">
                     <h2 className="cashflow-section-title">
@@ -238,6 +346,7 @@ const IndicadoresMetaFaturamento: React.FC = () => {
                     <h2 className="cashflow-section-title">Acumulado no ano</h2>
                     <MetaFaturamentoAcumuladoChart series={seriesMensal} ano={anoNum} />
                   </div>
+                </div>
                 </div>
               </>
             )}

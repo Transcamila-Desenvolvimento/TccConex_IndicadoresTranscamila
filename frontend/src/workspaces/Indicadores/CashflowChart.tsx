@@ -15,6 +15,14 @@ import {
 } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import type { CashflowDailyPoint } from '../../types/domain';
+import {
+  META_FAT_GREEN,
+  formatMetaFatAxis,
+  metaFatBar,
+  metaFatLegend,
+  metaFatScales,
+  metaFatTooltip,
+} from './metaFaturamentoChartStyle';
 
 ChartJS.register(
   CategoryScale,
@@ -30,9 +38,6 @@ ChartJS.register(
   Filler,
 );
 
-const formatCurrency = (value: number) =>
-  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
 interface CashflowChartProps {
   daily: CashflowDailyPoint[];
 }
@@ -45,10 +50,10 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         type: 'bar' as const,
         label: 'Entradas',
         data: daily.map(d => d.entradas),
-        backgroundColor: 'rgba(22, 163, 74, 0.75)',
-        borderColor: 'rgba(22, 163, 74, 1)',
-        borderWidth: 1,
-        borderRadius: 4,
+        backgroundColor: META_FAT_GREEN,
+        borderWidth: 0,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 16,
         yAxisID: 'yFlow',
         order: 2,
       },
@@ -56,10 +61,10 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         type: 'bar' as const,
         label: 'Saídas',
         data: daily.map(d => d.saidas),
-        backgroundColor: 'rgba(220, 38, 38, 0.75)',
-        borderColor: 'rgba(220, 38, 38, 1)',
-        borderWidth: 1,
-        borderRadius: 4,
+        backgroundColor: '#dc2626',
+        borderWidth: 0,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 16,
         yAxisID: 'yFlow',
         order: 2,
       },
@@ -67,13 +72,13 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         type: 'line' as const,
         label: 'Saldo Projetado',
         data: daily.map(d => d.saldoProjetado),
-        borderColor: '#118CC4',
-        backgroundColor: 'rgba(17, 140, 196, 0.12)',
-        borderWidth: 2.5,
+        borderColor: '#3a4149',
+        backgroundColor: 'rgba(58, 65, 73, 0.08)',
+        borderWidth: 2,
         pointRadius: 0,
-        pointHoverRadius: 5,
-        pointHoverBackgroundColor: '#118CC4',
-        tension: 0.35,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#3a4149',
+        tension: 0.3,
         fill: true,
         yAxisID: 'yBalance',
         order: 1,
@@ -86,64 +91,31 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: {
-          usePointStyle: true,
-          pointStyle: 'circle',
-          boxWidth: 8,
-          padding: 18,
-          font: { size: 12, family: 'inherit' },
-          color: '#64748b',
-        },
-      },
-      tooltip: {
-        backgroundColor: '#0f172a',
-        titleFont: { size: 12, family: 'inherit' },
-        bodyFont: { size: 12, family: 'inherit' },
-        padding: 12,
-        callbacks: {
-          label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) => {
-            const val = ctx.parsed.y ?? 0;
-            return `${ctx.dataset.label}: ${formatCurrency(val)}`;
-          },
-        },
-      },
+      legend: metaFatLegend,
+      tooltip: metaFatTooltip,
     },
     scales: {
       x: {
-        grid: { display: false },
-        ticks: { color: '#94a3b8', font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 16 },
-      },
-      yBalance: {
-        type: 'linear' as const,
-        position: 'left' as const,
-        grid: { color: 'rgba(226, 232, 240, 0.8)' },
+        ...metaFatScales.x,
         ticks: {
-          color: '#64748b',
-          font: { size: 11 },
-          callback: (val: string | number) => {
-            const n = Number(val);
-            if (Math.abs(n) >= 1_000_000) return `R$ ${(n / 1_000_000).toFixed(1)}M`;
-            if (Math.abs(n) >= 1_000) return `R$ ${(n / 1_000).toFixed(0)}k`;
-            return formatCurrency(n);
-          },
+          ...metaFatScales.x.ticks,
+          maxRotation: 0,
+          autoSkip: true,
+          maxTicksLimit: 16,
         },
       },
+      yBalance: {
+        ...metaFatScales.y,
+        position: 'left' as const,
+      },
       yFlow: {
-        type: 'linear' as const,
+        ...metaFatScales.y,
         position: 'right' as const,
+        beginAtZero: true,
         grid: { drawOnChartArea: false },
         ticks: {
-          color: '#94a3b8',
-          font: { size: 10 },
-          callback: (val: string | number) => {
-            const n = Number(val);
-            if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-            if (n >= 1_000) return `${(n / 1_000).toFixed(0)}k`;
-            return n.toLocaleString('pt-BR');
-          },
+          ...metaFatScales.y.ticks,
+          callback: formatMetaFatAxis,
         },
       },
     },

@@ -10,6 +10,7 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import type { OlhoVivoIndicadorFilial } from '../../types/domain';
+import { metaFatLegend, metaFatScales, metaFatTooltip } from './metaFaturamentoChartStyle';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -20,22 +21,13 @@ const MESES_LONGOS = [
 ];
 
 const COR_FILIAL: Record<string, string> = {
-  'Ibiporã (Matriz)': 'rgba(17, 140, 196, 0.9)',
-  Rondonópolis: 'rgba(234, 88, 12, 0.9)',
+  'Ibiporã (Matriz)': '#3b82c4',
+  Rondonópolis: '#e0a15a',
 };
+const COR_PADRAO = '#009974';
 
 const legendaFilial = (filial: string) => filial.replace(' (Matriz)', '');
-
-const valorDaBarra = (item: TooltipItem<'bar'>) => {
-  if (typeof item.raw === 'number') return item.raw;
-  const eixo = item.chart.options.indexAxis === 'y' ? item.parsed.x : item.parsed.y;
-  return typeof eixo === 'number' ? eixo : 0;
-};
-
-const somaDoIndice = (item: TooltipItem<'bar'>) => item.chart.data.datasets.reduce((soma, dataset) => {
-  const ponto = dataset.data[item.dataIndex];
-  return soma + (typeof ponto === 'number' ? ponto : 0);
-}, 0);
+const corFilial = (filial: string) => COR_FILIAL[filial] ?? COR_PADRAO;
 
 interface IndicadoresOlhoVivoChartProps {
   comportamentos: { key: string; label: string }[];
@@ -59,7 +51,7 @@ const IndicadoresOlhoVivoChart: React.FC<IndicadoresOlhoVivoChartProps> = ({
   }).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'pt')), [comportamentos, filiais]);
 
   const total = linhas.reduce((soma, linha) => soma + linha.total, 0);
-  const destaque = linhas[0];
+  const maior = linhas[0]?.total ?? 0;
   const meses = MESES.map((sigla, index) => ({
     sigla,
     nome: MESES_LONGOS[index],
@@ -72,184 +64,147 @@ const IndicadoresOlhoVivoChart: React.FC<IndicadoresOlhoVivoChartProps> = ({
   const pico = meses.filter((mes) => mes.respondido).sort((a, b) => b.total - a.total)[0];
 
   if (total === 0) {
-    return <p className="cashflow-chart-empty">Nenhuma resposta lançada neste recorte.</p>;
+    return (
+      <div className="erp-card cashflow-chart-card olho-vivo-ind-chart-card">
+        <p className="cashflow-chart-empty">Nenhuma resposta lançada neste recorte.</p>
+      </div>
+    );
   }
 
-  const participacao = destaque ? Math.round((destaque.total / total) * 100) : 0;
-
   return (
-    <div className="olho-vivo-ind-graficos">
-      <div className="cashflow-chart-card olho-vivo-ind-chart-card">
+    <div className="olho-vivo-ind-analise">
+      <div className="erp-card cashflow-chart-card olho-vivo-ind-chart-card">
         <div className="olho-vivo-ind-cabecalho">
-          <h2 className="cashflow-section-title">Recorrência por comportamento</h2>
-          <p>
-            {destaque
-              ? `${destaque.label} concentra ${participacao}% (${destaque.total.toLocaleString('pt-BR')}).`
-              : ''}
-            {pico ? ` Pico em ${pico.nome}, com ${pico.total.toLocaleString('pt-BR')}.` : ''}
-          </p>
+          <h2 className="cashflow-section-title">O que mais se repete</h2>
+          <p>Ordenado do maior para o menor. A barra usa o líder como referência.</p>
         </div>
-        <div className="olho-vivo-ind-grafico olho-vivo-ind-grafico--comportamentos">
-          <GraficoComportamentos linhas={linhas} filiais={filiais} total={total} />
-        </div>
+        {filiais.length > 1 && (
+          <div className="olho-vivo-rank-legenda">
+            {filiais.map((filial) => (
+              <span key={filial.filial}>
+                <i style={{ background: corFilial(filial.filial) }} />
+                {legendaFilial(filial.filial)}
+              </span>
+            ))}
+          </div>
+        )}
+        <ol className="olho-vivo-rank">
+          {linhas.map((linha, index) => {
+            const percentual = total ? Math.round((linha.total / total) * 100) : 0;
+            return (
+              <li key={linha.key}>
+                <span className="olho-vivo-rank-pos">{index + 1}</span>
+                <div className="olho-vivo-rank-corpo">
+                  <div className="olho-vivo-rank-topo">
+                    <span>{linha.label}</span>
+                    <strong>{linha.total.toLocaleString('pt-BR')}</strong>
+                    <em>{percentual}%</em>
+                  </div>
+                  <div className="olho-vivo-rank-trilho">
+                    {linha.porFilial.map((parte) => (
+                      <span
+                        key={parte.filial}
+                        style={{
+                          width: maior ? `${(parte.valor / maior) * 100}%` : '0%',
+                          background: corFilial(parte.filial),
+                        }}
+                        title={`${legendaFilial(parte.filial)}: ${parte.valor.toLocaleString('pt-BR')}`}
+                      />
+                    ))}
+                  </div>
+                  {filiais.length > 1 && (
+                    <div className="olho-vivo-rank-partes">
+                      {linha.porFilial.map((parte) => (
+                        <span key={parte.filial}>
+                          {legendaFilial(parte.filial)} {parte.valor.toLocaleString('pt-BR')}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </div>
 
-      <div className="cashflow-chart-card olho-vivo-ind-chart-card">
+      <div className="erp-card cashflow-chart-card olho-vivo-ind-chart-card">
         <div className="olho-vivo-ind-cabecalho">
-          <h2 className="cashflow-section-title">Recorrência por mês</h2>
-          <p>Um tipo por linha, do maior para o menor. O tom mais forte é o maior valor. Mês sem resposta fica em branco.</p>
+          <h2 className="cashflow-section-title">Quando acontece</h2>
+          <p>
+            {pico
+              ? `Pico em ${pico.nome}, com ${pico.total.toLocaleString('pt-BR')} recorrências.`
+              : 'Sem meses respondidos neste recorte.'}
+            {' '}Mês sem resposta não entra na coluna.
+          </p>
         </div>
-        <GraficoMeses filiais={filiais} comportamentos={comportamentos} />
+        <div className="olho-vivo-ind-grafico olho-vivo-ind-grafico--meses">
+          <GraficoMeses filiais={filiais} />
+        </div>
       </div>
     </div>
   );
 };
 
-const GraficoComportamentos: React.FC<{
-  linhas: { key: string; label: string; porFilial: { filial: string; valor: number }[]; total: number }[];
-  filiais: OlhoVivoIndicadorFilial[];
-  total: number;
-}> = ({ linhas, filiais, total }) => {
+const GraficoMeses: React.FC<{ filiais: OlhoVivoIndicadorFilial[] }> = ({ filiais }) => {
   const data = useMemo(() => ({
-    labels: linhas.map((linha) => linha.label),
-    datasets: filiais.map((filial, index) => ({
+    labels: MESES,
+    datasets: filiais.map((filial) => ({
       label: legendaFilial(filial.filial),
-      data: linhas.map((linha) => (
-        linha.porFilial.find((parte) => parte.filial === filial.filial)?.valor ?? 0
-      )),
-      backgroundColor: COR_FILIAL[filial.filial] ?? 'rgba(17, 140, 196, 0.9)',
-      stack: 'recorrencia',
+      data: MESES.map((_, index) => {
+        const mes = filial.meses[index];
+        if (!mes?.respondido) return null;
+        return mes.total ?? 0;
+      }),
+      backgroundColor: corFilial(filial.filial),
+      borderWidth: 0,
       borderRadius: 4,
-      borderSkipped: filiais.length < 2 ? false : (index === 0 ? 'end' as const : 'start' as const),
-      maxBarThickness: 18,
+      maxBarThickness: 22,
+      stack: 'mes',
     })),
-  }), [filiais, linhas]);
+  }), [filiais]);
 
   const options = useMemo(() => ({
-    indexAxis: 'y' as const,
     responsive: true,
     maintainAspectRatio: false,
-    datasets: {
-      bar: { categoryPercentage: 0.62, barPercentage: 0.9 },
-    },
-    interaction: { mode: 'index' as const, axis: 'y' as const, intersect: false },
+    interaction: { mode: 'index' as const, intersect: false },
     plugins: {
       legend: {
+        ...metaFatLegend,
         display: filiais.length > 1,
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: {
-          usePointStyle: true,
-          pointStyle: 'circle' as const,
-          boxWidth: 8,
-          padding: 14,
-          font: { size: 11, family: 'inherit' },
-          color: '#64748b',
-        },
       },
       tooltip: {
-        mode: 'index' as const,
-        axis: 'y' as const,
-        intersect: false,
-        backgroundColor: '#0f172a',
-        padding: 12,
+        ...metaFatTooltip,
+        footerColor: '#5c6770',
         callbacks: {
           label: (ctx: TooltipItem<'bar'>) => {
-            const valor = valorDaBarra(ctx);
-            const soma = somaDoIndice(ctx);
-            const percentual = soma ? Math.round((valor / soma) * 100) : 0;
-            return `${ctx.dataset.label}: ${valor.toLocaleString('pt-BR')} (${percentual}%)`;
+            const valor = typeof ctx.raw === 'number' ? ctx.raw : ctx.parsed.y;
+            if (valor == null) return '';
+            return `${ctx.dataset.label}: ${valor.toLocaleString('pt-BR')}`;
           },
           footer: (items: TooltipItem<'bar'>[]) => {
-            if (!items.length) return '';
-            const soma = somaDoIndice(items[0]);
-            const geral = total ? Math.round((soma / total) * 100) : 0;
-            return `Total ${soma.toLocaleString('pt-BR')} · ${geral}% do ano`;
+            const soma = items.reduce((acc, item) => acc + (typeof item.raw === 'number' ? item.raw : 0), 0);
+            return soma ? `Total ${soma.toLocaleString('pt-BR')}` : '';
           },
         },
       },
     },
     scales: {
-      x: {
+      x: { ...metaFatScales.x, stacked: true },
+      y: {
+        ...metaFatScales.y,
         stacked: true,
         beginAtZero: true,
-        grace: '4%',
-        border: { display: false },
-        grid: { color: 'rgba(226, 232, 240, 0.9)' },
-        ticks: { color: '#94a3b8', font: { size: 11 }, precision: 0, maxTicksLimit: 6 },
-      },
-      y: {
-        stacked: true,
-        border: { display: false },
-        grid: { display: false },
-        ticks: { color: '#334155', font: { size: 12 }, autoSkip: false, padding: 10 },
+        ticks: {
+          ...metaFatScales.y.ticks,
+          precision: 0,
+          callback: (val: string | number) => String(val),
+        },
       },
     },
-  }), [filiais.length, total]);
+  }), [filiais.length]);
 
   return <Bar data={data} options={options} />;
-};
-
-const valorDoTipoNoMes = (
-  filiais: OlhoVivoIndicadorFilial[],
-  chave: string,
-  indice: number,
-) => {
-  const respondidas = filiais.filter((filial) => filial.meses[indice]?.respondido);
-  if (respondidas.length === 0) return null;
-  return respondidas.reduce((soma, filial) => {
-    const item = filial.meses[indice]?.itens.find((linha) => linha.comportamento === chave);
-    return soma + (item?.recorrencia ?? 0);
-  }, 0);
-};
-
-const GraficoMeses: React.FC<{
-  filiais: OlhoVivoIndicadorFilial[];
-  comportamentos: { key: string; label: string }[];
-}> = ({ filiais, comportamentos }) => {
-  const linhas = useMemo(() => comportamentos.map((item) => {
-    const meses = MESES.map((_, indice) => valorDoTipoNoMes(filiais, item.key, indice));
-    return {
-      ...item,
-      meses,
-      total: meses.reduce<number>((soma, valor) => soma + (valor ?? 0), 0),
-    };
-  }).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'pt')), [comportamentos, filiais]);
-
-  const maximo = Math.max(1, ...linhas.flatMap((linha) => linha.meses.map((valor) => valor ?? 0)));
-
-  return (
-    <div className="olho-vivo-ind-scroll">
-      <table className="olho-vivo-ind-tabela olho-vivo-mes-tabela">
-        <thead>
-          <tr>
-            <th>Comportamento</th>
-            {MESES.map((mes) => <th key={mes}>{mes}</th>)}
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {linhas.map((linha) => (
-            <tr key={linha.key}>
-              <td>{linha.label}</td>
-              {linha.meses.map((valor, indice) => (
-                <td
-                  key={MESES[indice]}
-                  className={valor == null ? 'olho-vivo-ind-vazio' : undefined}
-                  style={valor != null && valor > 0
-                    ? { background: `rgba(17, 140, 196, ${(0.08 + (valor / maximo) * 0.62).toFixed(2)})` }
-                    : undefined}
-                >
-                  {valor == null ? '—' : valor.toLocaleString('pt-BR')}
-                </td>
-              ))}
-              <td>{linha.total.toLocaleString('pt-BR')}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 };
 
 export default IndicadoresOlhoVivoChart;

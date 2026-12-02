@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import QueryDataPanel from '../../components/QueryDataPanel';
 import { INDICADORES_CASHFLOW_KEY, useCashflowActivityVersion, useIndicadorCashflow } from '../../hooks/useIndicadores';
+import IndicadorCardCarousel from './CardCarousel';
 import CashflowChart from './CashflowChart';
 import CashflowDayDetailModal from './CashflowDayDetailModal';
 import CashflowGerencialView from './CashflowGerencialView';
+import { CardIcon, InfoTip } from './indicadorRefCard';
 import type { CashflowDayDetailParams } from '../../types/domain';
 
 type CashflowTab = 'visao-geral' | 'fluxo-diario' | 'gerencial';
@@ -467,40 +469,85 @@ const IndicadoresFluxoCaixa: React.FC = () => {
         {data && (
         <>
           {activeTab === 'visao-geral' && (
-            <div className="cashflow-kpi-grid">
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Saldo Previsto</span>
-                <strong className="cashflow-kpi-value">{formatCurrency(data.summary.saldoPrevisto)}</strong>
-                <span className="cashflow-kpi-hint">
-                  Até {data.meta.periodEnd ?? periodLabel}
-                </span>
-              </div>
-              <div className="cashflow-kpi-card cashflow-kpi-card--in">
-                <span className="cashflow-kpi-label">Entradas</span>
-                <strong className="cashflow-kpi-value">{formatCurrency(data.summary.entradas)}</strong>
-                <span className="cashflow-kpi-hint">{periodLabel}</span>
-              </div>
-              <div className="cashflow-kpi-card cashflow-kpi-card--out">
-                <span className="cashflow-kpi-label">Saídas</span>
-                <strong className="cashflow-kpi-value">{formatCurrency(data.summary.saidas)}</strong>
-                <span className="cashflow-kpi-hint">{periodLabel}</span>
-              </div>
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Caixa Positivo até</span>
-                <strong className="cashflow-kpi-value cashflow-kpi-value--date">{data.summary.caixaPositivoAte}</strong>
-                <span className="cashflow-kpi-hint">Projeção global</span>
-              </div>
-            </div>
+            <IndicadorCardCarousel resetKey={`${data.meta.positionId ?? ''}-${periodLabel}-${data.summary.saldoPrevisto}`}>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <rect x="3" y="6" width="18" height="13" rx="2" />
+                      <path d="M3 10h18M7 15h4" />
+                    </svg>
+                  </CardIcon>
+                  <span>Saldo previsto</span>
+                  <InfoTip text="Saldo projetado no último dia do período filtrado." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong className={data.summary.saldoPrevisto >= 0 ? 'is-positive' : 'is-negative'}>
+                    {formatCurrency(data.summary.saldoPrevisto)}
+                  </strong>
+                </div>
+                <p className="meta-fat-ref-note">Até {data.meta.periodEnd ?? periodLabel}</p>
+              </article>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <path d="M12 19V5M6 11l6-6 6 6" />
+                    </svg>
+                  </CardIcon>
+                  <span>Entradas</span>
+                  <InfoTip text="Soma das entradas previstas no período selecionado." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong className="is-positive">{formatCurrency(data.summary.entradas)}</strong>
+                </div>
+                <p className="meta-fat-ref-note">{periodLabel}</p>
+              </article>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <path d="M12 5v14M6 13l6 6 6-6" />
+                    </svg>
+                  </CardIcon>
+                  <span>Saídas</span>
+                  <InfoTip text="Soma das saídas previstas no período selecionado." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong className="is-negative">{formatCurrency(data.summary.saidas)}</strong>
+                </div>
+                <p className="meta-fat-ref-note">{periodLabel}</p>
+              </article>
+              <article className="meta-fat-ref-card">
+                <div className="meta-fat-ref-head">
+                  <CardIcon>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <rect x="4" y="5" width="16" height="15" rx="2" />
+                      <path d="M8 3v4M16 3v4M4 10h16" />
+                    </svg>
+                  </CardIcon>
+                  <span>Caixa positivo até</span>
+                  <InfoTip text="Último dia em que a projeção permanece com saldo positivo." />
+                </div>
+                <div className="meta-fat-ref-main">
+                  <strong>{data.summary.caixaPositivoAte}</strong>
+                </div>
+                <p className="meta-fat-ref-note">Projeção global</p>
+              </article>
+            </IndicadorCardCarousel>
           )}
 
           {activeTab === 'visao-geral' && (
-            <div className="erp-card cashflow-chart-card">
-              <h2 className="cashflow-section-title">Evolução do Saldo Diário</h2>
-              <CashflowChart daily={data.daily} />
+            <div className="meta-fat-chart-group">
+              <div className="erp-card cashflow-chart-card">
+                <h2 className="cashflow-section-title">Evolução do Saldo Diário</h2>
+                <CashflowChart daily={data.daily} />
+              </div>
             </div>
           )}
 
           {activeTab === 'fluxo-diario' && (
+            <div className="meta-fat-chart-group">
             <div className="erp-card reports-table-card cashflow-table-card">
               <div className="table-container">
                 <table className="erp-table reports-table">
@@ -533,9 +580,9 @@ const IndicadoresFluxoCaixa: React.FC = () => {
                         <tr key={row.dateIso}>
                           <td>{row.date}</td>
                           <td className="num">{formatCurrency(row.saldoInicial)}</td>
-                          <td className="num" style={{ color: '#16a34a' }}>{formatCurrency(row.entradas)}</td>
+                          <td className="num" style={{ color: '#009974' }}>{formatCurrency(row.entradas)}</td>
                           <td className="num" style={{ color: '#dc2626' }}>{formatCurrency(row.saidas)}</td>
-                          <td className="num" style={{ color: row.ajustes >= 0 ? '#16a34a' : '#dc2626' }}>
+                          <td className="num" style={{ color: row.ajustes >= 0 ? '#009974' : '#dc2626' }}>
                             {formatCurrency(row.ajustes)}
                           </td>
                           <td className="num">
@@ -570,10 +617,13 @@ const IndicadoresFluxoCaixa: React.FC = () => {
                 </table>
               </div>
             </div>
+            </div>
           )}
 
           {activeTab === 'gerencial' && (
-            <CashflowGerencialView data={data.gerencial} />
+            <div className="meta-fat-chart-group">
+              <CashflowGerencialView data={data.gerencial} />
+            </div>
           )}
         </>
         )}

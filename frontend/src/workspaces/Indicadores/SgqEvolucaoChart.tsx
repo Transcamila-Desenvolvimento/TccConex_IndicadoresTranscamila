@@ -15,6 +15,14 @@ import {
 } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import type { SgqSatisfacaoSerieMensal } from '../../types/domain';
+import {
+  META_FAT_COMPARE,
+  META_FAT_GREEN,
+  metaFatBar,
+  metaFatLegend,
+  metaFatScales,
+  metaFatTooltip,
+} from './metaFaturamentoChartStyle';
 
 ChartJS.register(
   CategoryScale,
@@ -42,10 +50,10 @@ const SgqEvolucaoChart: React.FC<Props> = ({ serie }) => {
         type: 'bar' as const,
         label: 'Pesquisas',
         data: serie.map((p) => p.totalPesquisas),
-        backgroundColor: 'rgba(17, 140, 196, 0.25)',
-        borderColor: 'rgba(17, 140, 196, 0.55)',
-        borderWidth: 1,
-        borderRadius: 4,
+        backgroundColor: META_FAT_COMPARE,
+        borderWidth: 0,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 28,
         yAxisID: 'y',
         order: 2,
       },
@@ -53,11 +61,11 @@ const SgqEvolucaoChart: React.FC<Props> = ({ serie }) => {
         type: 'line' as const,
         label: '% Ótimo',
         data: serie.map((p) => p.percentualOtimo),
-        borderColor: '#16a34a',
-        backgroundColor: 'rgba(22, 163, 74, 0.12)',
-        borderWidth: 2.5,
-        pointRadius: 3.5,
-        pointBackgroundColor: '#16a34a',
+        borderColor: META_FAT_GREEN,
+        backgroundColor: 'rgba(0, 153, 116, 0.12)',
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: META_FAT_GREEN,
         tension: 0.3,
         fill: true,
         yAxisID: 'y1',
@@ -67,12 +75,11 @@ const SgqEvolucaoChart: React.FC<Props> = ({ serie }) => {
         type: 'line' as const,
         label: 'Score médio',
         data: serie.map((p) => p.scoreMedio),
-        borderColor: '#0f172a',
+        borderColor: '#5c6770',
         backgroundColor: 'transparent',
         borderWidth: 2,
-        borderDash: [5, 4],
         pointRadius: 3,
-        pointBackgroundColor: '#0f172a',
+        pointBackgroundColor: '#5c6770',
         tension: 0.3,
         yAxisID: 'y2',
         order: 0,
@@ -85,23 +92,9 @@ const SgqEvolucaoChart: React.FC<Props> = ({ serie }) => {
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: {
-          usePointStyle: true,
-          pointStyle: 'circle' as const,
-          boxWidth: 8,
-          padding: 14,
-          font: { size: 11, family: 'inherit' },
-          color: '#64748b',
-        },
-      },
+      legend: metaFatLegend,
       tooltip: {
-        backgroundColor: '#0f172a',
-        titleFont: { size: 12, family: 'inherit' },
-        bodyFont: { size: 12, family: 'inherit' },
-        padding: 12,
+        ...metaFatTooltip,
         callbacks: {
           label: (ctx: { dataset: { label?: string; yAxisID?: string }; parsed: { y: number | null } }) => {
             const v = ctx.parsed.y ?? 0;
@@ -113,28 +106,31 @@ const SgqEvolucaoChart: React.FC<Props> = ({ serie }) => {
       },
     },
     scales: {
-      x: {
-        grid: { display: false },
-        ticks: { color: '#94a3b8', font: { size: 11 } },
-      },
+      x: metaFatScales.x,
       y: {
+        ...metaFatScales.y,
         beginAtZero: true,
         position: 'left' as const,
-        grid: { color: 'rgba(226, 232, 240, 0.8)' },
-        ticks: { color: '#64748b', font: { size: 11 }, precision: 0 },
-        title: { display: true, text: 'Pesquisas', color: '#94a3b8', font: { size: 11 } },
+        ticks: {
+          ...metaFatScales.y.ticks,
+          precision: 0,
+          callback: (val: string | number) => String(val),
+        },
+        title: { display: true, text: 'Pesquisas', color: '#8b97a3', font: { size: 11, weight: 500 } },
       },
       y1: {
         beginAtZero: true,
         max: 100,
         position: 'right' as const,
+        border: { display: false },
         grid: { drawOnChartArea: false },
         ticks: {
-          color: '#16a34a',
-          font: { size: 11 },
+          color: META_FAT_GREEN,
+          padding: 8,
+          font: { size: 11, family: 'inherit' },
           callback: (value: string | number) => `${value}%`,
         },
-        title: { display: true, text: '% Ótimo', color: '#16a34a', font: { size: 11 } },
+        title: { display: true, text: '% Ótimo', color: META_FAT_GREEN, font: { size: 11, weight: 500 } },
       },
       y2: {
         display: false,

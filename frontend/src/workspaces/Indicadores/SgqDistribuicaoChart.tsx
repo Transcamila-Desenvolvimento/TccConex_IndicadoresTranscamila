@@ -11,14 +11,15 @@ import {
 import { Doughnut } from 'react-chartjs-2';
 import type { SgqAvaliacao } from '../../types/domain';
 import { SGQ_AVALIACAO_OPTIONS } from '../../types/domain';
+import { metaFatLegend, metaFatTooltip } from './metaFaturamentoChartStyle';
 import { withMinVisibleShare } from './sgqChartScale';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 const COLORS: Record<SgqAvaliacao, string> = {
-  otimo: '#16a34a',
-  bom: '#0ea5e9',
-  regular: '#f59e0b',
+  otimo: '#009974',
+  bom: '#3b82c4',
+  regular: '#e0a15a',
   ruim: '#dc2626',
 };
 
@@ -52,7 +53,9 @@ const SgqDistribuicaoChart: React.FC<Props> = ({ contagem }) => {
     cutout: '62%',
     plugins: {
       legend: {
+        ...metaFatLegend,
         position: 'right' as const,
+        align: 'center' as const,
         onClick: (_event: unknown, legendItem: LegendItem, legend: LegendElement<'doughnut'>) => {
           const chart = legend.chart as Chart<'doughnut'>;
           const index = legendItem.index;
@@ -65,8 +68,8 @@ const SgqDistribuicaoChart: React.FC<Props> = ({ contagem }) => {
           pointStyle: 'circle' as const,
           boxWidth: 8,
           padding: 16,
-          font: { size: 12, family: 'inherit' },
-          color: '#475569',
+          font: { size: 12, weight: 500, family: 'inherit' },
+          color: '#66717c',
           generateLabels: (chart: Chart) => {
             const dataset = chart.data.datasets[0];
             const colors = dataset.backgroundColor as string[];
@@ -77,7 +80,7 @@ const SgqDistribuicaoChart: React.FC<Props> = ({ contagem }) => {
                 text: `${opt.label} · ${value} (${pct}%)`,
                 fillStyle: colors[index],
                 strokeStyle: colors[index],
-                fontColor: '#475569',
+                fontColor: '#66717c',
                 hidden: !chart.getDataVisibility(index),
                 index,
                 datasetIndex: 0,
@@ -87,10 +90,7 @@ const SgqDistribuicaoChart: React.FC<Props> = ({ contagem }) => {
         },
       },
       tooltip: {
-        backgroundColor: '#0f172a',
-        titleFont: { size: 12, family: 'inherit' },
-        bodyFont: { size: 12, family: 'inherit' },
-        padding: 12,
+        ...metaFatTooltip,
         callbacks: {
           label: (ctx: { dataIndex: number; label?: string }) => {
             const value = realValues[ctx.dataIndex] ?? 0;
