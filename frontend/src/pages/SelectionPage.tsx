@@ -15,6 +15,7 @@ import {
 import { branchesForModule } from '../constants/filiais';
 import logoImg from '../assets/Logo_TccConex.png';
 import UserAvatar from '../components/UserAvatar';
+import VersaoPublicada from '../components/VersaoPublicada';
 
 const GLOBAL_ENVIRONMENTS = GLOBAL_SESSION_ENVIRONMENTS;
 
@@ -457,6 +458,7 @@ const SelectionPage: React.FC = () => {
       </div>
       </>
       )}
+      <VersaoPublicada />
 
       {isAboutOpen && (
         <div

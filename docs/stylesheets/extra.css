@@ -44,6 +44,20 @@
   letter-spacing: 0.01em;
 }
 
+.md-header__version {
+  margin-left: 0.85rem;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.md-header__version:hover {
+  color: #ffffff;
+  opacity: 0.8;
+}
+
 .md-footer-powered img {
   height: 1.35rem;
   width: auto;
