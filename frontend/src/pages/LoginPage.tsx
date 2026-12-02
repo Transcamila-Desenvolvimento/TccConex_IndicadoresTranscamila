@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import logoImg from '../assets/Logo_TccConex.png';
+import VersaoPublicada from '../components/VersaoPublicada';
 
 const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -100,6 +101,7 @@ const LoginPage: React.FC = () => {
           &copy; 2026 TccConex ERP - Transcamila Cargas e Armazéns Gerais Ltda. SGPI - Sistema de Gestão de Processos e Indicadores
         </div>
       </div>
+      <VersaoPublicada />
     </div>
   );
 };

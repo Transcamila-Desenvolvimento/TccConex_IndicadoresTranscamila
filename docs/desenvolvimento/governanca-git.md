@@ -41,6 +41,8 @@ Use o modelo `.github/PULL_REQUEST_TEMPLATE.md`. O CI `Validação contínua` ro
 
 O merge na `main` publica o ERP, porque `deploy-azure.yml` escuta push nessa branch. Proteção para impedir push direto: configurar no GitHub, com permissão de administrador. Não há ruleset versionado no repositório.
 
-## Releases
+## Versões
 
-Não há tags. Uma versão `vX.Y.Z` só deve ser criada quando houver uma publicação que a equipe queira identificar. Não há release artificial nesta entrega.
+A versão publicada é uma tag `vMAJOR.MINOR.PATCH` na `main`. A de partida é `v1.0.0`, no commit `6aea015`. O cabeçalho desta central mostra a tag mais recente. A regra de quando o número sobe está em [Versões](../historico/versoes.md).
+
+No pull request que marca a versão, `docs/versao.txt` recebe o mesmo número da tag.

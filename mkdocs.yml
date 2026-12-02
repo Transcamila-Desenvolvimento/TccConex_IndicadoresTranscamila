@@ -44,6 +44,9 @@ extra:
 extra_css:
   - stylesheets/extra.css
 
+hooks:
+  - hooks/versao.py
+
 plugins:
   - search:
       lang: pt
@@ -114,4 +117,4 @@ nav:
       - Recuperação: infraestrutura/recuperacao.md
       - Guia de implantação existente: DEPLOY_AZURE.md
       - Manutenção desta central: manutencao/documentacao.md
-      - Histórico: historico/versoes.md
+      - Versões: historico/versoes.md
