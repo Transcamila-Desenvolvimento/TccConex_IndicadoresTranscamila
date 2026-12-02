@@ -9,6 +9,8 @@ import RHMovimentacaoExportModal from './RHMovimentacaoExportModal';
 import RHMesesPicker from './RHMesesPicker';
 import RHCargosPicker from './RHCargosPicker';
 import RHMovimentacoesTabela from './RHMovimentacoesTabela';
+import { CardIcon, DeltaBadge, InfoTip } from './indicadorRefCard';
+import IndicadorCardCarousel from './CardCarousel';
 
 const CATEGORIA_OPTIONS = [
   { value: '', label: 'Todas' },
@@ -32,12 +34,6 @@ const mesIso = (ano: string, mes: number) => `${ano}-${String(mes).padStart(2, '
 
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-const formatPercent = (value: number | null) => {
-  if (value === null || value === undefined) return '—';
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(1)}%`;
-};
 
 const CATEGORIA_KEYS = [
   ['administrativo', 'Administrativo'],
@@ -94,6 +90,11 @@ const IndicadoresRHMovimentacao: React.FC = () => {
     if (!inicio || !fim) return '—';
     return inicio === fim ? inicio : `${inicio} — ${fim}`;
   })();
+
+  const serieNota = series.length > 1
+    ? `${series[0].label} — ${series[series.length - 1].label}`
+    : (series[0]?.label ?? periodoLabel);
+  const ultimoMesNota = series.at(-1)?.label ?? 'Último mês da série';
 
   const defaultExportReferencia = useMemo(() => {
     const lotes = data?.meta.lotesDisponiveis ?? [];
@@ -211,57 +212,149 @@ const IndicadoresRHMovimentacao: React.FC = () => {
       >
         {data && summary && (
           <>
-            <div className="cashflow-kpi-grid rh-ind-kpi-grid">
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Total de Colaboradores</span>
-                <strong className="cashflow-kpi-value">{summary.totalColaboradores}</strong>
-                <span className="cashflow-kpi-hint">{formatPercent(summary.variacaoHeadcountPercentual)} no período</span>
-              </div>
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Folha Salarial Total</span>
-                <strong className="cashflow-kpi-value">{formatCurrency(summary.payrollTotal)}</strong>
-                <span className="cashflow-kpi-hint">{formatPercent(summary.variacaoPayrollPercentual)} no período</span>
-              </div>
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Salário Médio</span>
-                <strong className="cashflow-kpi-value">{formatCurrency(summary.salarioMedio)}</strong>
-                <span className="cashflow-kpi-hint">Último mês da série</span>
-              </div>
-              <div className="cashflow-kpi-card">
-                <span className="cashflow-kpi-label">Em férias</span>
-                <strong className="cashflow-kpi-value">{summary.feriasAtual}</strong>
-                <span className="cashflow-kpi-hint">Último mês da série</span>
-              </div>
-              <div className="cashflow-kpi-card cashflow-kpi-card--in">
-                <span className="cashflow-kpi-label">Admitidos no Período</span>
-                <strong className="cashflow-kpi-value">{summary.admitidosPeriodo}</strong>
-                <span className="cashflow-kpi-hint">{periodoLabel}</span>
-              </div>
-              <div className="cashflow-kpi-card cashflow-kpi-card--out">
-                <span className="cashflow-kpi-label">Desligados no Período</span>
-                <strong className="cashflow-kpi-value">{summary.desligadosPeriodo}</strong>
-                <span className="cashflow-kpi-hint">{periodoLabel}</span>
-              </div>
-            </div>
-
-            <div className="rh-ind-categoria-grid">
-              {CATEGORIA_KEYS.map(([key, label]) => {
-                const bucket = summary.porCategoriaAtual[key];
-                return (
-                  <div key={key} className="meta-fat-filial-card">
-                    <span className="meta-fat-filial-label">{label}</span>
-                    <strong className="meta-fat-filial-value">{bucket.count}</strong>
-                    <span className="meta-fat-filial-hint">
-                      {formatCurrency(bucket.payroll)} · {bucket.percentual.toFixed(1)}% do total
-                    </span>
-                    <span className="meta-fat-filial-hint">
-                      {bucket.ativos.count} ativos · {bucket.afastados.count} afastados · {bucket.ferias.count} férias
-                    </span>
+            <IndicadorCardCarousel resetKey={`${periodoLabel}-${summary.totalColaboradores}-${summary.payrollTotal}`}>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <circle cx="9" cy="8" r="3" />
+                        <path d="M3.5 19a5.5 5.5 0 0 1 11 0M17 11v6M14 14h6" />
+                      </svg>
+                    </CardIcon>
+                    <span>Total de colaboradores</span>
+                    <InfoTip text="Quantidade de colaboradores no último mês da série e a variação percentual em relação ao início do período." />
                   </div>
-                );
-              })}
-            </div>
+                  <div className="meta-fat-ref-main">
+                    <strong>{summary.totalColaboradores}</strong>
+                    <DeltaBadge value={summary.variacaoHeadcountPercentual} />
+                  </div>
+                  <p className="meta-fat-ref-note">{serieNota}</p>
+                </article>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <rect x="3" y="6" width="18" height="13" rx="2" />
+                        <path d="M3 10h18M7 15h4" />
+                      </svg>
+                    </CardIcon>
+                    <span>Folha salarial total</span>
+                    <InfoTip text="Soma da folha salarial no último mês da série e a variação percentual contra o início do período." />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong>{formatCurrency(summary.payrollTotal)}</strong>
+                    <DeltaBadge value={summary.variacaoPayrollPercentual} />
+                  </div>
+                  <p className="meta-fat-ref-note">{serieNota}</p>
+                </article>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path d="M12 3v18M7 8h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h8" />
+                      </svg>
+                    </CardIcon>
+                    <span>Salário médio</span>
+                    <InfoTip text="Folha salarial dividida pelo total de colaboradores no último mês da série." />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong>{formatCurrency(summary.salarioMedio)}</strong>
+                  </div>
+                  <p className="meta-fat-ref-note">{ultimoMesNota}</p>
+                </article>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <circle cx="12" cy="12" r="8" />
+                        <path d="M12 8v4l2.5 2" />
+                      </svg>
+                    </CardIcon>
+                    <span>Em férias</span>
+                    <InfoTip text="Colaboradores com situação de férias no último mês da série." />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong>{summary.feriasAtual}</strong>
+                  </div>
+                  <p className="meta-fat-ref-note">{ultimoMesNota}</p>
+                </article>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </CardIcon>
+                    <span>Admitidos no período</span>
+                    <InfoTip text="Soma das admissões nos meses incluídos no filtro." />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong className="is-positive">{summary.admitidosPeriodo}</strong>
+                  </div>
+                  <p className="meta-fat-ref-note">{serieNota}</p>
+                </article>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path d="M5 12h14" />
+                      </svg>
+                    </CardIcon>
+                    <span>Desligados no período</span>
+                    <InfoTip text="Soma dos desligamentos nos meses incluídos no filtro." />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong className="is-negative">{summary.desligadosPeriodo}</strong>
+                  </div>
+                  <p className="meta-fat-ref-note">{serieNota}</p>
+                </article>
+                {CATEGORIA_KEYS.map(([key, label]) => {
+                  const bucket = summary.porCategoriaAtual[key];
+                  return (
+                    <article key={key} className="meta-fat-ref-card meta-fat-ref-card--detail">
+                      <div className="meta-fat-ref-head">
+                        <CardIcon>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                            <path d="M4 20V8l8-4 8 4v12" />
+                            <path d="M9 20v-6h6v6" />
+                          </svg>
+                        </CardIcon>
+                        <span>{label}</span>
+                        <InfoTip text={`Participação de ${label} no quadro e na folha do último mês da série.`} />
+                      </div>
+                      <div className="meta-fat-ref-main">
+                        <strong>{bucket.count}</strong>
+                      </div>
+                      <div className="meta-fat-ref-split">
+                        <div>
+                          <span>Folha</span>
+                          <strong>{formatCurrency(bucket.payroll)}</strong>
+                        </div>
+                        <div>
+                          <span>Do total</span>
+                          <strong>{bucket.percentual.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</strong>
+                        </div>
+                      </div>
+                      <div className="meta-fat-ref-stats">
+                        <div>
+                          <span>Ativos</span>
+                          <strong>{bucket.ativos.count}</strong>
+                        </div>
+                        <div>
+                          <span>Afastados</span>
+                          <strong>{bucket.afastados.count}</strong>
+                        </div>
+                        <div>
+                          <span>Férias</span>
+                          <strong>{bucket.ferias.count}</strong>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+            </IndicadorCardCarousel>
 
+            <div className="meta-fat-chart-group">
             <div className="rh-ind-charts-grid">
               <div className="erp-card cashflow-chart-card">
                 <h2 className="cashflow-section-title">Evolução da Folha Salarial</h2>
@@ -276,6 +369,7 @@ const IndicadoresRHMovimentacao: React.FC = () => {
                 <RHAdmissoesChart key={`adm-${situacaoGrupo}-${summary.admitidosPeriodo}-${summary.desligadosPeriodo}`} series={series} />
               </div>
               <RHMovimentacoesTabela movimentacoes={data.movimentacoes} />
+            </div>
             </div>
           </>
         )}

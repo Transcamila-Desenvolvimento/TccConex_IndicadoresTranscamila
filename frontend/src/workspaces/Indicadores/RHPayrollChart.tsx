@@ -3,30 +3,36 @@ import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
-  PointElement,
-  LineElement,
+  BarElement,
   Title,
   Tooltip,
   Legend,
-  Filler,
   type Plugin,
 } from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import { Bar } from 'react-chartjs-2';
 import type { RHIndicadorSeriePonto } from '../../types/domain';
 import {
   createDatasetValueLabelsPlugin,
   formatPayrollAxisLabel,
-  isLineDataset,
+  isBarDataset,
 } from './rhChartLabelPlugin';
+import {
+  META_FAT_GREEN,
+  formatMetaFatAxis,
+  metaFatBar,
+  metaFatScales,
+  metaFatTooltip,
+} from './metaFaturamentoChartStyle';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 const payrollValueLabels = createDatasetValueLabelsPlugin({
   id: 'rh-payroll-value-labels',
   fontSize: 10,
-  color: '#118CC4',
-  offsetY: -6,
-  datasetFilter: (datasetIndex, chart) => isLineDataset(chart, datasetIndex),
+  color: META_FAT_GREEN,
+  barLabelPosition: 'outside',
+  minBarHeight: 8,
+  datasetFilter: (datasetIndex, chart) => isBarDataset(chart, datasetIndex),
   formatLabel: (value) => formatPayrollAxisLabel(value),
 });
 
@@ -44,14 +50,11 @@ const RHPayrollChart: React.FC<RHPayrollChartProps> = ({ series }) => {
       {
         label: 'Folha Salarial',
         data: series.map((ponto) => ponto.payroll),
-        borderColor: '#118CC4',
-        backgroundColor: 'rgba(17, 140, 196, 0.12)',
-        borderWidth: 2.5,
-        pointRadius: 3,
-        pointHoverRadius: 5,
-        pointBackgroundColor: '#118CC4',
-        tension: 0.35,
-        fill: true,
+        backgroundColor: META_FAT_GREEN,
+        borderRadius: metaFatBar.borderRadius,
+        maxBarThickness: 36,
+        categoryPercentage: 0.62,
+        barPercentage: 0.9,
       },
     ],
   }), [series]);
@@ -68,10 +71,7 @@ const RHPayrollChart: React.FC<RHPayrollChartProps> = ({ series }) => {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: '#0f172a',
-          titleFont: { size: 12, family: 'inherit' },
-          bodyFont: { size: 12, family: 'inherit' },
-          padding: 12,
+          ...metaFatTooltip,
           callbacks: {
             label: (ctx: { parsed: { y: number | null } }) => formatCurrency(ctx.parsed.y ?? 0),
           },
@@ -79,31 +79,24 @@ const RHPayrollChart: React.FC<RHPayrollChartProps> = ({ series }) => {
       },
       scales: {
         x: {
-          grid: { display: false },
+          ...metaFatScales.x,
           ticks: {
-            color: '#94a3b8',
-            font: { size: 11 },
+            ...metaFatScales.x.ticks,
             maxRotation: 0,
             autoSkip: true,
             maxTicksLimit: 12,
           },
         },
         y: {
+          ...metaFatScales.y,
           // Sem beginAtZero o Chart.js “corta” perto do mínimo (ex.: 310k–335k)
           // e exagera variações pequenas da folha.
           beginAtZero: true,
-          suggestedMax: maxValue > 0 ? maxValue * 1.08 : undefined,
-          grid: { color: 'rgba(226, 232, 240, 0.8)' },
+          suggestedMax: maxValue > 0 ? maxValue * 1.18 : undefined,
           ticks: {
-            color: '#64748b',
-            font: { size: 11 },
+            ...metaFatScales.y.ticks,
             maxTicksLimit: 6,
-            callback: (val: string | number) => {
-              const n = Number(val);
-              if (Math.abs(n) >= 1_000_000) return `R$ ${(n / 1_000_000).toFixed(1)}M`;
-              if (Math.abs(n) >= 1_000) return `R$ ${(n / 1_000).toFixed(0)}k`;
-              return formatCurrency(n);
-            },
+            callback: formatMetaFatAxis,
           },
         },
       },
@@ -116,7 +109,7 @@ const RHPayrollChart: React.FC<RHPayrollChartProps> = ({ series }) => {
 
   return (
     <div className="cashflow-chart-wrap">
-      <Line data={chartData} options={options} plugins={[payrollValueLabels as Plugin<'line'>]} />
+      <Bar data={chartData} options={options} plugins={[payrollValueLabels as Plugin<'bar'>]} />
     </div>
   );
 };

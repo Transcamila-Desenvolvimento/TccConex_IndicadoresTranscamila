@@ -10,11 +10,16 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import type { MetaFaturamentoSerieMensal } from '../../types/domain';
+import {
+  META_FAT_COMPARE,
+  META_FAT_GREEN,
+  metaFatBar,
+  metaFatLegend,
+  metaFatScales,
+  metaFatTooltip,
+} from './metaFaturamentoChartStyle';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
-
-const formatCurrency = (value: number) =>
-  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 interface MetaFaturamentoComparativoChartProps {
   series: MetaFaturamentoSerieMensal[];
@@ -33,16 +38,14 @@ const MetaFaturamentoComparativoChart: React.FC<MetaFaturamentoComparativoChartP
       {
         label: String(ano),
         data: series.map((p) => p.realizado),
-        backgroundColor: 'rgba(17, 140, 196, 0.8)',
-        borderRadius: 4,
-        maxBarThickness: 32,
+        backgroundColor: META_FAT_GREEN,
+        ...metaFatBar,
       },
       {
         label: String(anoAnterior),
         data: series.map((p) => p.realizadoAnoAnterior),
-        backgroundColor: 'rgba(100, 116, 139, 0.55)',
-        borderRadius: 4,
-        maxBarThickness: 32,
+        backgroundColor: META_FAT_COMPARE,
+        ...metaFatBar,
       },
     ],
   }), [series, ano, anoAnterior]);
@@ -52,18 +55,11 @@ const MetaFaturamentoComparativoChart: React.FC<MetaFaturamentoComparativoChartP
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        labels: { boxWidth: 12, font: { size: 12, family: 'inherit' } },
-      },
+      legend: metaFatLegend,
       tooltip: {
-        backgroundColor: '#0f172a',
-        titleFont: { size: 12, family: 'inherit' },
-        bodyFont: { size: 12, family: 'inherit' },
-        padding: 12,
+        ...metaFatTooltip,
         callbacks: {
-          label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
-            `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y ?? 0)}`,
+          ...metaFatTooltip.callbacks,
           afterBody: (items: { dataIndex: number }[]) => {
             const idx = items[0]?.dataIndex;
             if (idx == null) return [];
@@ -80,25 +76,7 @@ const MetaFaturamentoComparativoChart: React.FC<MetaFaturamentoComparativoChartP
         },
       },
     },
-    scales: {
-      x: {
-        grid: { display: false },
-        ticks: { color: '#94a3b8', font: { size: 11 } },
-      },
-      y: {
-        grid: { color: 'rgba(226, 232, 240, 0.8)' },
-        ticks: {
-          color: '#64748b',
-          font: { size: 11 },
-          callback: (val: string | number) => {
-            const n = Number(val);
-            if (Math.abs(n) >= 1_000_000) return `R$ ${(n / 1_000_000).toFixed(1)}M`;
-            if (Math.abs(n) >= 1_000) return `R$ ${(n / 1_000).toFixed(0)}k`;
-            return formatCurrency(n);
-          },
-        },
-      },
-    },
+    scales: metaFatScales,
   }), [series]);
 
   if (!series.length) {

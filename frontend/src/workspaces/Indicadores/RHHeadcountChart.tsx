@@ -19,6 +19,7 @@ import {
   isBarDataset,
   isLineDataset,
 } from './rhChartLabelPlugin';
+import { metaFatBar, metaFatLegend, metaFatScales, metaFatTooltip } from './metaFaturamentoChartStyle';
 
 ChartJS.register(
   CategoryScale,
@@ -34,10 +35,10 @@ ChartJS.register(
 );
 
 const CATEGORIA_COLORS: Record<keyof RHIndicadorPorCategoria, string> = {
-  administrativo: 'rgba(29, 78, 216, 0.8)',
-  operacional: 'rgba(217, 119, 6, 0.8)',
-  motorista: 'rgba(22, 163, 74, 0.8)',
-  naoMapeado: 'rgba(148, 163, 184, 0.8)',
+  administrativo: '#3b82c4',
+  operacional: '#e0a15a',
+  motorista: '#009974',
+  naoMapeado: '#c5d0da',
 };
 
 const CATEGORIA_LABELS: Record<keyof RHIndicadorPorCategoria, string> = {
@@ -63,6 +64,19 @@ const headcountValueLabels = createDatasetValueLabelsPlugin({
   },
 });
 
+const legendGap = {
+  id: 'rh-headcount-legend-gap',
+  afterInit(chart: { legend?: { fit: () => void; height: number } }) {
+    const legend = chart.legend;
+    if (!legend) return;
+    const fit = legend.fit.bind(legend);
+    legend.fit = () => {
+      fit();
+      legend.height += 14;
+    };
+  },
+};
+
 interface RHHeadcountChartProps {
   series: RHIndicadorSeriePonto[];
 }
@@ -81,7 +95,7 @@ const RHHeadcountChart: React.FC<RHHeadcountChartProps> = ({ series }) => {
         label: CATEGORIA_LABELS[chave],
         data: series.map((ponto) => ponto.porCategoria[chave].count),
         backgroundColor: CATEGORIA_COLORS[chave],
-        borderRadius: 4,
+        borderRadius: metaFatBar.borderRadius,
         stack: 'headcount',
         order: 2,
       })),
@@ -100,45 +114,33 @@ const RHHeadcountChart: React.FC<RHHeadcountChartProps> = ({ series }) => {
     ],
   }), [series, categoriasComDados]);
 
-  const options = useMemo(() => ({
-    responsive: true,
-    maintainAspectRatio: false,
-    layout: { padding: { top: 16 } },
-    interaction: { mode: 'index' as const, intersect: false },
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: {
-          usePointStyle: true,
-          pointStyle: 'circle',
-          boxWidth: 8,
-          padding: 14,
-          font: { size: 11, family: 'inherit' },
-          color: '#64748b',
+  const options = useMemo(() => {
+    const maxHeadcount = series.reduce((max, ponto) => Math.max(max, ponto.headcount), 0);
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 4 } },
+      interaction: { mode: 'index' as const, intersect: false },
+      plugins: {
+        legend: {
+          ...metaFatLegend,
+          align: 'end' as const,
+          labels: { ...metaFatLegend.labels, padding: 18 },
+        },
+        tooltip: metaFatTooltip,
+      },
+      scales: {
+        x: { ...metaFatScales.x, stacked: true },
+        y: {
+          ...metaFatScales.y,
+          stacked: true,
+          beginAtZero: true,
+          suggestedMax: maxHeadcount > 0 ? maxHeadcount * 1.22 : undefined,
+          ticks: { ...metaFatScales.y.ticks, precision: 0 },
         },
       },
-      tooltip: {
-        backgroundColor: '#0f172a',
-        titleFont: { size: 12, family: 'inherit' },
-        bodyFont: { size: 12, family: 'inherit' },
-        padding: 12,
-      },
-    },
-    scales: {
-      x: {
-        stacked: true,
-        grid: { display: false },
-        ticks: { color: '#94a3b8', font: { size: 11 } },
-      },
-      y: {
-        stacked: true,
-        beginAtZero: true,
-        grid: { color: 'rgba(226, 232, 240, 0.8)' },
-        ticks: { color: '#64748b', font: { size: 11 }, precision: 0 },
-      },
-    },
-  }), []);
+    };
+  }, [series]);
 
   if (series.length === 0) {
     return <div className="cashflow-chart-empty">Sem dados no período selecionado.</div>;
@@ -146,7 +148,7 @@ const RHHeadcountChart: React.FC<RHHeadcountChartProps> = ({ series }) => {
 
   return (
     <div className="cashflow-chart-wrap">
-      <Chart type="bar" data={chartData} options={options} plugins={[headcountValueLabels]} />
+      <Chart type="bar" data={chartData} options={options} plugins={[headcountValueLabels, legendGap]} />
     </div>
   );
 };
