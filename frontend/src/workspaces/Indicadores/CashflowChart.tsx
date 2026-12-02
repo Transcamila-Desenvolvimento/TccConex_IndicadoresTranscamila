@@ -18,7 +18,6 @@ import type { CashflowDailyPoint } from '../../types/domain';
 import {
   META_FAT_GREEN,
   formatMetaFatAxis,
-  metaFatBar,
   metaFatLegend,
   metaFatScales,
   metaFatTooltip,
@@ -38,88 +37,131 @@ ChartJS.register(
   Filler,
 );
 
+const formatCurrency = (value: number) =>
+  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const axisTitle = (text: string) => ({
+  display: true,
+  text,
+  color: '#8b97a3',
+  font: { size: 11, weight: 500 as const, family: 'inherit' },
+});
+
 interface CashflowChartProps {
   daily: CashflowDailyPoint[];
 }
 
 const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
   const chartData = useMemo(() => ({
-    labels: daily.map(d => d.date),
+    labels: daily.map((ponto) => ponto.date),
     datasets: [
       {
-        type: 'bar' as const,
-        label: 'Entradas',
-        data: daily.map(d => d.entradas),
-        backgroundColor: META_FAT_GREEN,
-        borderWidth: 0,
-        borderRadius: metaFatBar.borderRadius,
-        maxBarThickness: 16,
-        yAxisID: 'yFlow',
-        order: 2,
-      },
-      {
-        type: 'bar' as const,
-        label: 'Saídas',
-        data: daily.map(d => d.saidas),
-        backgroundColor: '#dc2626',
-        borderWidth: 0,
-        borderRadius: metaFatBar.borderRadius,
-        maxBarThickness: 16,
-        yAxisID: 'yFlow',
-        order: 2,
-      },
-      {
         type: 'line' as const,
-        label: 'Saldo Projetado',
-        data: daily.map(d => d.saldoProjetado),
+        label: 'Saldo projetado',
+        data: daily.map((ponto) => ponto.saldoProjetado),
         borderColor: '#3a4149',
-        backgroundColor: 'rgba(58, 65, 73, 0.08)',
+        backgroundColor: '#3a4149',
         borderWidth: 2,
         pointRadius: 0,
         pointHoverRadius: 4,
         pointHoverBackgroundColor: '#3a4149',
-        tension: 0.3,
-        fill: true,
-        yAxisID: 'yBalance',
+        tension: 0.25,
+        yAxisID: 'ySaldo',
+        order: 0,
+      },
+      {
+        type: 'bar' as const,
+        label: 'Entradas',
+        data: daily.map((ponto) => ponto.entradas),
+        backgroundColor: META_FAT_GREEN,
+        borderWidth: 0,
+        borderRadius: 4,
+        maxBarThickness: 14,
+        categoryPercentage: 0.72,
+        barPercentage: 0.85,
+        yAxisID: 'yMovimento',
+        order: 1,
+      },
+      {
+        type: 'bar' as const,
+        label: 'Saídas',
+        data: daily.map((ponto) => ponto.saidas),
+        backgroundColor: '#dc2626',
+        borderWidth: 0,
+        borderRadius: 4,
+        maxBarThickness: 14,
+        categoryPercentage: 0.72,
+        barPercentage: 0.85,
+        yAxisID: 'yMovimento',
         order: 1,
       },
     ],
   }), [daily]);
 
-  const options = useMemo(() => ({
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: 'index' as const, intersect: false },
-    plugins: {
-      legend: metaFatLegend,
-      tooltip: metaFatTooltip,
-    },
-    scales: {
-      x: {
-        ...metaFatScales.x,
-        ticks: {
-          ...metaFatScales.x.ticks,
-          maxRotation: 0,
-          autoSkip: true,
-          maxTicksLimit: 16,
+  const options = useMemo(() => {
+    const saldos = daily.map((ponto) => ponto.saldoProjetado);
+    const minSaldo = saldos.length ? Math.min(...saldos) : 0;
+    const maxSaldo = saldos.length ? Math.max(...saldos) : 0;
+    const span = Math.max(maxSaldo - minSaldo, Math.abs(maxSaldo) * 0.08, 1);
+    const peak = daily.reduce(
+      (max, ponto) => Math.max(max, ponto.entradas, ponto.saidas),
+      0,
+    );
+
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index' as const, intersect: false },
+      plugins: {
+        legend: metaFatLegend,
+        tooltip: {
+          ...metaFatTooltip,
+          callbacks: {
+            label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
+              `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y ?? 0)}`,
+            footer: (items: { dataIndex: number }[]) => {
+              const ponto = daily[items[0]?.dataIndex ?? -1];
+              if (!ponto) return '';
+              const resultado = ponto.entradas - ponto.saidas;
+              const sinal = resultado > 0 ? 'entrou' : resultado < 0 ? 'saiu' : 'empatou';
+              return `No dia ${sinal} ${formatCurrency(Math.abs(resultado))}`;
+            },
+          },
+          footerColor: '#5c6770',
         },
       },
-      yBalance: {
-        ...metaFatScales.y,
-        position: 'left' as const,
-      },
-      yFlow: {
-        ...metaFatScales.y,
-        position: 'right' as const,
-        beginAtZero: true,
-        grid: { drawOnChartArea: false },
-        ticks: {
-          ...metaFatScales.y.ticks,
-          callback: formatMetaFatAxis,
+      scales: {
+        x: {
+          ...metaFatScales.x,
+          ticks: {
+            ...metaFatScales.x.ticks,
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 16,
+          },
+        },
+        ySaldo: {
+          ...metaFatScales.y,
+          position: 'left' as const,
+          suggestedMin: minSaldo - span * 0.35,
+          suggestedMax: maxSaldo + span * 0.25,
+          title: axisTitle('Saldo'),
+        },
+        yMovimento: {
+          ...metaFatScales.y,
+          position: 'right' as const,
+          beginAtZero: true,
+          suggestedMax: Math.max(peak * 1.25, 1),
+          grid: { drawOnChartArea: false },
+          title: axisTitle('No dia'),
+          ticks: {
+            ...metaFatScales.y.ticks,
+            callback: (val: string | number) => formatMetaFatAxis(val),
+          },
         },
       },
-    },
-  }), []);
+    };
+  }, [daily]);
 
   if (daily.length === 0) {
     return (
