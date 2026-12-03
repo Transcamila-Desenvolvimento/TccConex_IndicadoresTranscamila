@@ -205,31 +205,31 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
     id: 'saldoVarLabels',
     afterDatasetsDraw(chart: {
       ctx: CanvasRenderingContext2D;
-      chartArea: { top: number; bottom: number };
+      chartArea: { top: number; left: number; right: number };
       getDatasetMeta: (index: number) => { data: Array<{ x: number; y: number }> };
     }) {
       const { ctx, chartArea } = chart;
       const bars = chart.getDatasetMeta(0).data;
-      let lastX = -Infinity;
-      let lastAbs = 0;
-      bars.forEach((bar, index) => {
+      ctx.save();
+      ctx.font = '500 11px sans-serif';
+      const candidates = bars.flatMap((bar, index) => {
         const item = variacoes[index];
-        if (!item || item.pct === null || item.up === null || Math.abs(item.pct) < 1) return;
-        const abs = Math.abs(item.pct);
-        if (bar.x - lastX < 34 && abs <= lastAbs) return;
-        lastX = bar.x;
-        lastAbs = abs;
+        if (!item || item.pct === null || item.up === null || Math.abs(item.pct) < 1) return [];
         const text = `${item.up ? '▲' : '▼'} ${formatVarPct(item.pct)}`;
-        ctx.save();
-        ctx.font = '500 11px sans-serif';
+        const half = ctx.measureText(text).width / 2 + 6;
+        return [{ x: bar.x, text, up: item.up, abs: Math.abs(item.pct), left: bar.x - half, right: bar.x + half }];
+      }).sort((a, b) => b.abs - a.abs);
+      const placed: Array<{ left: number; right: number }> = [];
+      candidates.forEach((item) => {
+        if (item.left < chartArea.left || item.right > chartArea.right) return;
+        if (placed.some((slot) => item.left < slot.right && item.right > slot.left)) return;
+        placed.push({ left: item.left, right: item.right });
         ctx.fillStyle = saldoVarColor(item.up);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        const above = bar.y >= chartArea.top + 16 ? bar.y - 4 : chartArea.top + 12;
-        const y = item.up ? above : Math.min(chartArea.bottom - 2, bar.y + 14);
-        ctx.fillText(text, bar.x, item.up ? y : y + 11);
-        ctx.restore();
+        ctx.fillText(item.text, item.x, chartArea.top - 2);
       });
+      ctx.restore();
     },
   }), [variacoes]);
 
@@ -239,7 +239,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index' as const, intersect: false },
-      layout: { padding: { top: 18 } },
+      layout: { padding: { top: 22 } },
       plugins: {
         legend: { display: false },
         tooltip: {
