@@ -15797,6 +15797,24 @@ button.mkt-drive-browser-row:hover {
   position: relative;
 }
 
+.cashflow-chart-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.cashflow-chart-pane {
+  height: 240px;
+  position: relative;
+}
+
+.cashflow-chart-pane-title {
+  margin: 0 0 8px;
+  color: #5c6770;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .cashflow-chart-empty {
   flex: 1;
   display: flex;
