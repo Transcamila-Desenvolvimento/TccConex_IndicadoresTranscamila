@@ -6,3 +6,8 @@ class ComercialConfig(AppConfig):
     name = 'apps.comercial'
     label = 'comercial'
     verbose_name = 'Comercial'
+
+    def ready(self):
+        from .proposta_expirada_email import iniciar_agenda_aviso_proposta_expirada
+
+        iniciar_agenda_aviso_proposta_expirada()

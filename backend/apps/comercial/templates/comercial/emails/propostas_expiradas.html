@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Propostas comerciais expiradas</title>
+</head>
+<body style="margin:0;padding:0;background:#eef1f4;color:#1a2330;-webkit-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef1f4;padding:36px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background:#0f2744;padding:26px 32px 22px;">
+              {% if logo_cid %}
+              <img src="cid:{{ logo_cid }}" alt="TccConex" height="32" style="display:block;border:0;height:32px;width:auto;max-width:160px;" />
+              {% else %}
+              <p style="margin:0;font-family:'Segoe UI',Calibri,Arial,sans-serif;font-size:16px;font-weight:600;color:#ffffff;">TccConex</p>
+              {% endif %}
+              <p style="margin:14px 0 0;font-family:'Segoe UI',Calibri,Arial,sans-serif;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#9eb4c9;">
+                Comercial
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px 6px;font-family:'Segoe UI',Calibri,Arial,sans-serif;">
+              <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:600;color:#0f2744;">
+                Propostas com validade vencida
+              </h1>
+              <p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#3a4553;">
+                {% if total == 1 %}
+                Uma proposta enviada passou da validade e ainda aguarda resposta do cliente.
+                {% else %}
+                {{ total }} propostas enviadas passaram da validade e ainda aguardam resposta do cliente.
+                {% endif %}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px 8px;font-family:'Segoe UI',Calibri,Arial,sans-serif;">
+              {% for item in propostas %}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 10px;background:#f3f8fc;border-radius:12px;">
+                <tr>
+                  <td style="width:4px;background:#7eb6d9;border-radius:12px 0 0 12px;font-size:0;line-height:0;">&nbsp;</td>
+                  <td style="padding:14px 16px 14px 14px;">
+                    <p style="margin:0;font-size:12px;font-weight:600;letter-spacing:0.02em;color:#3d7ea6;">
+                      {{ item.numero }} · venceu em {{ item.vencimento }}
+                    </p>
+                    <p style="margin:6px 0 0;font-size:16px;line-height:1.35;font-weight:600;color:#0f2744;">
+                      {{ item.cliente }}
+                    </p>
+                    <p style="margin:4px 0 0;font-size:13px;line-height:1.4;color:#5c6770;">
+                      {{ item.servico }}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              {% endfor %}
+              {% if restantes %}
+              <p style="margin:4px 0 0;font-size:12px;color:#8b97a3;">e mais {{ restantes }} proposta(s).</p>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 32px 28px;font-family:'Segoe UI',Calibri,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8b97a3;">
+              {% if teste %}Modelo de teste. O envio diário ainda não está ligado.{% else %}Aviso diário do Comercial.{% endif %}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
