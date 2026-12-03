@@ -15808,6 +15808,14 @@ button.mkt-drive-browser-row:hover {
   position: relative;
 }
 
+.cashflow-chart-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+
 .cashflow-chart-pane-title {
   margin: 0 0 8px;
   color: #5c6770;
@@ -15815,17 +15823,14 @@ button.mkt-drive-browser-row:hover {
   font-weight: 500;
 }
 
-.cashflow-saldo-trend {
-  position: absolute;
-  top: 0;
-  right: 4px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  padding: 4px 8px;
-  background: #fff;
-  border: 1px solid #e7eaee;
-  border-radius: 8px;
+.cashflow-chart-pane-head .cashflow-chart-pane-title {
+  margin: 0;
+}
+
+.cashflow-saldo-trend.is-flat {
+  color: #8b97a3;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .cashflow-chart-empty {
