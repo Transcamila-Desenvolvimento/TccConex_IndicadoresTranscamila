@@ -38,6 +38,18 @@ ChartJS.register(
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+const cashflowLegend = {
+  ...metaFatLegend,
+  labels: {
+    usePointStyle: metaFatLegend.labels.usePointStyle,
+    boxWidth: metaFatLegend.labels.boxWidth,
+    boxHeight: metaFatLegend.labels.boxHeight,
+    padding: metaFatLegend.labels.padding,
+    color: metaFatLegend.labels.color,
+    font: metaFatLegend.labels.font,
+  },
+};
+
 const axisTitle = (text: string) => ({
   display: true,
   text,
@@ -63,6 +75,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         pointRadius: 0,
         pointHoverRadius: 4,
         pointHoverBackgroundColor: '#3a4149',
+        pointStyle: 'line' as const,
         tension: 0.25,
         yAxisID: 'ySaldo',
         order: 0,
@@ -76,6 +89,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         borderRadius: 3,
         maxBarThickness: 22,
         stack: 'fluxo',
+        pointStyle: 'rectRounded' as const,
         yAxisID: 'y',
         order: 1,
       },
@@ -88,6 +102,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         borderRadius: 3,
         maxBarThickness: 22,
         stack: 'fluxo',
+        pointStyle: 'rectRounded' as const,
         yAxisID: 'y',
         order: 1,
       },
@@ -109,15 +124,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
       maintainAspectRatio: false,
       interaction: { mode: 'index' as const, intersect: false },
       plugins: {
-        legend: {
-          ...metaFatLegend,
-          labels: {
-            ...metaFatLegend.labels,
-            pointStyle: (ctx: { datasetIndex: number }) => (
-              ctx.datasetIndex === 0 ? 'line' as const : 'rectRounded' as const
-            ),
-          },
-        },
+        legend: cashflowLegend,
         tooltip: {
           ...metaFatTooltip,
           footerColor: '#5c6770',
