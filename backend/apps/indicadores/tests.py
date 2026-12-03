@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from io import BytesIO
 
@@ -254,6 +254,54 @@ class IndicadoresCashflowTests(TestCase):
         self.assertEqual(selected.status_code, 200)
         self.assertEqual(selected.data['meta']['batchReferenceDate'], '08/06/2026')
         self.assertEqual(selected.data['meta']['minPeriodDate'], '2026-06-08')
+
+    def test_caixa_positivo_ate_ignores_period_end(self):
+        from apps.indicadores.cashflow_utils import fmt_br
+
+        PagarTitulo.objects.create(
+            batch=self.batch,
+            filial='01',
+            cod_forn='F2',
+            fornecedor='Fornecedor B',
+            titulo='P900',
+            tipo='NF',
+            emissao='01/06/2026',
+            vencimento='15/07/2026',
+            vencimento_real='15/07/2026',
+            valor=Decimal('50000.00'),
+            saldo=Decimal('50000.00'),
+            historico='',
+        )
+        headers = auth_headers(self.user, 'Indicadores', 'Ibiporã (Matriz)')
+        short = self.client.get(
+            '/api/indicadores/fluxo-caixa/?start=2026-06-10&end=2026-06-12',
+            **headers,
+        )
+        later_start = self.client.get(
+            '/api/indicadores/fluxo-caixa/?start=2026-08-03&end=2026-08-14',
+            **headers,
+        )
+        self.assertEqual(short.status_code, 200)
+        self.assertEqual(later_start.status_code, 200)
+        self.assertEqual(short.data['summary']['caixaPositivoAte'], '14/07/2026')
+        self.assertEqual(
+            later_start.data['summary']['caixaPositivoAte'],
+            short.data['summary']['caixaPositivoAte'],
+        )
+        self.assertNotEqual(short.data['daily'][-1]['dateIso'], '2026-07-15')
+
+        PagarTitulo.objects.filter(titulo='P900').delete()
+        within = self.client.get(
+            '/api/indicadores/fluxo-caixa/?start=2026-06-10&end=2026-06-12',
+            **headers,
+        )
+        extended = self.client.get(
+            '/api/indicadores/fluxo-caixa/?start=2026-06-10&end=2026-09-30',
+            **headers,
+        )
+        expected = fmt_br(date(2026, 6, 12) + timedelta(days=180))
+        self.assertEqual(within.data['summary']['caixaPositivoAte'], expected)
+        self.assertEqual(extended.data['summary']['caixaPositivoAte'], expected)
 
     def test_period_start_cannot_be_before_batch_position(self):
         response = self.client.get(

@@ -527,7 +527,7 @@ const IndicadoresFluxoCaixa: React.FC = () => {
                     </svg>
                   </CardIcon>
                   <span>Caixa positivo até</span>
-                  <InfoTip text="Último dia em que a projeção permanece com saldo positivo." />
+                  <InfoTip text="Último dia em que a projeção global permanece com saldo positivo. Não usa a data final do filtro." />
                 </div>
                 <div className="meta-fat-ref-main">
                   <strong>{data.summary.caixaPositivoAte}</strong>

@@ -21,8 +21,8 @@ from apps.financeiro.models import (
     ReceberTitulo,
     ReportBatch,
 )
-
 from .cashflow_utils import (
+    _adjustment_applies_to_batch,
     aggregate_adjustments_net,
     aggregate_resumo_adjustments,
     filter_pagar_for_cashflow,
@@ -335,15 +335,76 @@ def _resolve_running_before_day(
     )
 
 
-def _positive_until(daily_saldos: list[dict], start: date) -> str:
-    for point in daily_saldos:
-        if point['saldoProjetado'] < 0:
-            prev = date.fromisoformat(point['dateIso']) - timedelta(days=1)
-            return _fmt_br(prev) if prev >= start else _fmt_br(start)
-    if daily_saldos:
-        last = date.fromisoformat(daily_saldos[-1]['dateIso'])
-        return _fmt_br(last + timedelta(days=180))
-    return _fmt_br(start)
+def _latest_applicable_adjustment(position_anchor: date, batch_reference: date) -> date | None:
+    adjustments = CashAdjustment.objects.filter(
+        reference_date__gte=position_anchor,
+    ).order_by('-reference_date')
+    for adjustment in adjustments.iterator():
+        if _adjustment_applies_to_batch(adjustment.reference_date, batch_reference):
+            return adjustment.reference_date
+    return None
+
+
+def _cashflow_projection_end(
+    position_anchor: date,
+    batch_reference: date,
+    entradas_by_day: dict[date, Decimal],
+    saidas_by_day: dict[date, Decimal],
+) -> date:
+    """Último dia da projeção global: posição, títulos e ajustes. Ignora o filtro da tela."""
+    candidates = [position_anchor, *entradas_by_day.keys(), *saidas_by_day.keys()]
+    last_adjustment = _latest_applicable_adjustment(position_anchor, batch_reference)
+    if last_adjustment is not None:
+        candidates.append(last_adjustment)
+    horizon = max(candidates)
+    if horizon < position_anchor:
+        horizon = position_anchor
+    return _cashflow_start_date(horizon)
+
+
+def _positive_until_projection(
+    position_anchor: date,
+    projection_end: date,
+    launches_by_date: dict[date, Decimal],
+    entradas_by_day: dict[date, Decimal],
+    saidas_by_day: dict[date, Decimal],
+    adj_h: dict[date, Decimal],
+    adj_j: dict[date, Decimal],
+    options: DisponibilidadeOptions | None = None,
+) -> str:
+    """Último dia com saldo positivo na projeção inteira, a partir da posição."""
+    adj_net = {
+        day: adj_h.get(day, Decimal('0')) + adj_j.get(day, Decimal('0'))
+        for day in set(adj_h) | set(adj_j)
+    }
+    cursor = position_anchor
+    running: Decimal | None = None
+    while cursor <= projection_end:
+        running = _resolve_running_before_day(
+            cursor,
+            position_anchor,
+            position_anchor,
+            running,
+            launches_by_date,
+            entradas_by_day,
+            saidas_by_day,
+            adj_net,
+            options,
+        )
+        saldo_inicial = _day_saldo_inicial(cursor, running, launches_by_date, options)
+        saldo_projetado = (
+            saldo_inicial
+            + _titulos_total_for_day(entradas_by_day, cursor)
+            - _titulos_total_for_day(saidas_by_day, cursor)
+            + adj_h.get(cursor, Decimal('0'))
+            + adj_j.get(cursor, Decimal('0'))
+        )
+        if saldo_projetado < 0:
+            prev = cursor - timedelta(days=1)
+            return _fmt_br(prev) if prev >= position_anchor else _fmt_br(position_anchor)
+        running = saldo_projetado
+        cursor = _next_cashflow_day(cursor)
+    return _fmt_br(projection_end + timedelta(days=180))
 
 
 def _titulos_on_day(qs, date_field: str, target: date) -> list:
@@ -512,12 +573,19 @@ def build_cashflow_payload(user, request, params: dict) -> dict:
 
     saidas_by_day = _aggregate_titulos(pagar_qs, 'vencimento_real')
     entradas_by_day = _aggregate_titulos(receber_qs, 'vencimento_real', receber_saldo)
-    launches_by_date = _load_launches_by_date(period_end)
+    projection_end = _cashflow_projection_end(
+        position_anchor,
+        batch.reference_date,
+        entradas_by_day,
+        saidas_by_day,
+    )
+    data_end = max(period_end, projection_end)
+    launches_by_date = _load_launches_by_date(data_end)
 
     sim_start = min(launches_by_date.keys()) if launches_by_date else period_start
-    adj_window_start = min(sim_start, period_start)
-    adj_h, adj_j = aggregate_resumo_adjustments(adj_window_start, period_end, batch.reference_date)
-    adj_net = aggregate_adjustments_net(adj_window_start, period_end, batch.reference_date)
+    adj_window_start = min(sim_start, period_start, position_anchor)
+    adj_h, adj_j = aggregate_resumo_adjustments(adj_window_start, data_end, batch.reference_date)
+    adj_net = aggregate_adjustments_net(adj_window_start, data_end, batch.reference_date)
 
     daily: list[dict] = []
     cursor = period_start
@@ -616,7 +684,16 @@ def build_cashflow_payload(user, request, params: dict) -> dict:
             'entradas': float(total_entradas),
             'saidas': float(total_saidas),
             'ajustes': float(total_ajustes),
-            'caixaPositivoAte': _positive_until(daily, period_start),
+            'caixaPositivoAte': _positive_until_projection(
+                position_anchor,
+                projection_end,
+                launches_by_date,
+                entradas_by_day,
+                saidas_by_day,
+                adj_h,
+                adj_j,
+                disponibilidade,
+            ),
         },
         'daily': daily,
         'managerial': sorted(managerial, key=lambda x: x['filial']),
