@@ -21,6 +21,7 @@ import {
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 const SAIDA_BAR = '#dc2626';
+const SALDO_BAR = '#3b82c4';
 
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -31,32 +32,6 @@ const axisTitle = (text: string) => ({
   color: '#8b97a3',
   font: { size: 11, weight: 500 as const, family: 'inherit' },
 });
-
-const SALDO_FLAT = '#c5d0da';
-
-function formatVarPct(pct: number) {
-  const abs = Math.abs(pct);
-  const digits = abs >= 100 ? 0 : 1;
-  return `${abs.toFixed(digits).replace('.', ',')}%`;
-}
-
-function saldoVariacoes(series: CashflowDailyPoint[]) {
-  return series.map((ponto, index) => {
-    if (index === 0) return { pct: null as number | null, up: null as boolean | null };
-    const prev = series[index - 1].saldoProjetado;
-    const curr = ponto.saldoProjetado;
-    if (prev === 0) return { pct: null, up: curr === 0 ? null : curr > 0 };
-    const pct = ((curr - prev) / Math.abs(prev)) * 100;
-    if (Math.abs(curr - prev) < 0.5 || Math.abs(pct) < 0.05) return { pct: 0, up: null };
-    return { pct, up: curr > prev };
-  });
-}
-
-function saldoVarColor(up: boolean | null) {
-  if (up === true) return META_FAT_GREEN;
-  if (up === false) return SAIDA_BAR;
-  return SALDO_FLAT;
-}
 
 function saldoAxis(saldos: number[]) {
   const minSaldo = saldos.length ? Math.min(...saldos) : 0;
@@ -184,8 +159,6 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
     [daily],
   );
 
-  const variacoes = useMemo(() => saldoVariacoes(daily), [daily]);
-
   const saldoData = useMemo(() => ({
     labels,
     datasets: [
@@ -193,45 +166,13 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         label: 'Saldo projetado',
         data: daily.map((ponto) => ponto.saldoProjetado),
         base: saldoEscala.base,
-        backgroundColor: variacoes.map((item) => saldoVarColor(item.up)),
+        backgroundColor: SALDO_BAR,
         borderWidth: 0,
         borderRadius: 3,
         maxBarThickness: 22,
       },
     ],
-  }), [daily, labels, saldoEscala.base, variacoes]);
-
-  const saldoLabels = useMemo(() => ({
-    id: 'saldoVarLabels',
-    afterDatasetsDraw(chart: {
-      ctx: CanvasRenderingContext2D;
-      chartArea: { top: number; left: number; right: number };
-      getDatasetMeta: (index: number) => { data: Array<{ x: number; y: number }> };
-    }) {
-      const { ctx, chartArea } = chart;
-      const bars = chart.getDatasetMeta(0).data;
-      ctx.save();
-      ctx.font = '500 11px sans-serif';
-      const candidates = bars.flatMap((bar, index) => {
-        const item = variacoes[index];
-        if (!item || item.pct === null || item.up === null || Math.abs(item.pct) < 1) return [];
-        const text = `${item.up ? '▲' : '▼'} ${formatVarPct(item.pct)}`;
-        const half = ctx.measureText(text).width / 2 + 6;
-        return [{ x: bar.x, text, up: item.up, abs: Math.abs(item.pct), left: bar.x - half, right: bar.x + half }];
-      }).sort((a, b) => b.abs - a.abs);
-      const placed: Array<{ left: number; right: number }> = [];
-      candidates.forEach((item) => {
-        if (item.left < chartArea.left || item.right > chartArea.right) return;
-        if (placed.some((slot) => item.left < slot.right && item.right > slot.left)) return;
-        placed.push({ left: item.left, right: item.right });
-        ctx.fillStyle = saldoVarColor(item.up);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(item.text, item.x, chartArea.top - 2);
-      });
-      ctx.restore();
-    },
-  }), [variacoes]);
+  }), [daily, labels, saldoEscala.base]);
 
   const saldoOptions = useMemo(() => {
     const { bottom, top, span } = saldoEscala;
@@ -239,18 +180,13 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index' as const, intersect: false },
-      layout: { padding: { top: 22 } },
       plugins: {
         legend: { display: false },
         tooltip: {
           ...metaFatTooltip,
           callbacks: {
-            label: (ctx: { dataIndex: number; parsed: { y: number | null } }) => {
-              const item = variacoes[ctx.dataIndex];
-              const saldo = `Saldo projetado: ${formatCurrency(ctx.parsed.y ?? 0)}`;
-              if (!item || item.pct === null || item.up === null || Math.abs(item.pct) < 0.05) return saldo;
-              return [saldo, `${item.up ? '▲' : '▼'} ${formatVarPct(item.pct)} em relação ao dia anterior`];
-            },
+            label: (ctx: { parsed: { y: number | null } }) =>
+              `Saldo projetado: ${formatCurrency(ctx.parsed.y ?? 0)}`,
           },
         },
       },
@@ -277,7 +213,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         },
       },
     };
-  }, [saldoEscala, variacoes]);
+  }, [saldoEscala]);
 
   if (daily.length === 0) {
     return (
@@ -297,7 +233,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
       <section>
         <p className="cashflow-chart-pane-title">Saldo projetado</p>
         <div className="cashflow-chart-pane">
-          <Bar data={saldoData} options={saldoOptions} plugins={[saldoLabels]} />
+          <Bar data={saldoData} options={saldoOptions} />
         </div>
       </section>
     </div>
