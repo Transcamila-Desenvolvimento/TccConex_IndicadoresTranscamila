@@ -74,12 +74,12 @@ const dateTicks = {
 
 function SaldoTrend({ delta, pct }: { delta: number; pct: number }) {
   if (Math.abs(pct) < 0.005) {
-    return <span className="cashflow-saldo-trend is-flat">estável</span>;
+    return <span className="cashflow-saldo-var is-flat">estável</span>;
   }
   const up = delta > 0;
-  const label = Math.abs(pct) >= 0.01 ? formatPercent(pct) : formatCurrency(Math.abs(delta));
+  const label = Math.abs(pct) > 100 ? formatCurrency(Math.abs(delta)) : formatPercent(pct);
   return (
-    <span className={`meta-fat-ref-delta cashflow-saldo-trend ${up ? 'is-up' : 'is-down'}`}>
+    <span className={`meta-fat-ref-delta cashflow-saldo-var ${up ? 'is-up' : 'is-down'}`}>
       {label}
       <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
         {up ? (

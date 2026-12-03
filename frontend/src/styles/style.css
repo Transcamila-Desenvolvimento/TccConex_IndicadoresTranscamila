@@ -15824,10 +15824,15 @@ button.mkt-drive-browser-row:hover {
   line-height: 1.2;
 }
 
-.cashflow-saldo-trend.is-flat {
-  color: #8b97a3;
+.cashflow-chart-card .cashflow-saldo-var {
+  width: auto;
+  flex: none;
   font-size: 13px;
   font-weight: 500;
+}
+
+.cashflow-chart-card .cashflow-saldo-var.is-flat {
+  color: #8b97a3;
 }
 
 .cashflow-chart-empty {
