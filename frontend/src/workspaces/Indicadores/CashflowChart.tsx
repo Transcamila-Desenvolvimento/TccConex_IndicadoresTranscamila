@@ -257,14 +257,13 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
   return (
     <div className="cashflow-chart-stack">
       <section>
-        <h3 className="cashflow-chart-pane-title">Entradas e saídas</h3>
         <div className="cashflow-chart-pane">
           <Bar data={movementData} options={movementOptions} />
         </div>
       </section>
       <section>
         <div className="cashflow-chart-pane-head">
-          <h3 className="cashflow-chart-pane-title">Saldo projetado</h3>
+          <p className="cashflow-chart-pane-title">Saldo projetado</p>
           {saldoVariacao !== null && <SaldoTrend delta={saldoVariacao.delta} pct={saldoVariacao.pct} />}
         </div>
         <div className="cashflow-chart-pane">

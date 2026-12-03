@@ -15808,23 +15808,20 @@ button.mkt-drive-browser-row:hover {
   position: relative;
 }
 
-.cashflow-chart-pane-head {
+.cashflow-chart-card .cashflow-chart-pane-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 8px;
   margin: 0 0 8px;
 }
 
-.cashflow-chart-pane-title {
-  margin: 0 0 8px;
-  color: #5c6770;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.cashflow-chart-pane-head .cashflow-chart-pane-title {
+.cashflow-chart-card .cashflow-chart-pane-title {
   margin: 0;
+  color: #8b97a3;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .cashflow-saldo-trend.is-flat {
