@@ -3,12 +3,16 @@ import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
+  PointElement,
+  LineElement,
   BarElement,
+  BarController,
+  LineController,
   Title,
   Tooltip,
   Legend,
 } from 'chart.js';
-import { Bar } from 'react-chartjs-2';
+import { Chart } from 'react-chartjs-2';
 import type { CashflowDailyPoint } from '../../types/domain';
 import {
   META_FAT_GREEN,
@@ -18,10 +22,28 @@ import {
   metaFatTooltip,
 } from './metaFaturamentoChartStyle';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  BarController,
+  LineController,
+  Title,
+  Tooltip,
+  Legend,
+);
 
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const axisTitle = (text: string) => ({
+  display: true,
+  text,
+  color: '#8b97a3',
+  font: { size: 11, weight: 500 as const, family: 'inherit' },
+});
 
 interface CashflowChartProps {
   daily: CashflowDailyPoint[];
@@ -32,6 +54,21 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
     labels: daily.map((ponto) => ponto.date),
     datasets: [
       {
+        type: 'line' as const,
+        label: 'Saldo projetado',
+        data: daily.map((ponto) => ponto.saldoProjetado),
+        borderColor: '#3a4149',
+        backgroundColor: '#3a4149',
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#3a4149',
+        tension: 0.25,
+        yAxisID: 'ySaldo',
+        order: 0,
+      },
+      {
+        type: 'bar' as const,
         label: 'Entradas',
         data: daily.map((ponto) => ponto.entradas),
         backgroundColor: META_FAT_GREEN,
@@ -39,8 +76,11 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         borderRadius: 3,
         maxBarThickness: 22,
         stack: 'fluxo',
+        yAxisID: 'y',
+        order: 1,
       },
       {
+        type: 'bar' as const,
         label: 'Saídas',
         data: daily.map((ponto) => -Math.abs(ponto.saidas)),
         backgroundColor: '#dc2626',
@@ -48,11 +88,17 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
         borderRadius: 3,
         maxBarThickness: 22,
         stack: 'fluxo',
+        yAxisID: 'y',
+        order: 1,
       },
     ],
   }), [daily]);
 
   const options = useMemo(() => {
+    const saldos = daily.map((ponto) => ponto.saldoProjetado);
+    const minSaldo = saldos.length ? Math.min(...saldos) : 0;
+    const maxSaldo = saldos.length ? Math.max(...saldos) : 0;
+    const span = Math.max(maxSaldo - minSaldo, Math.abs(maxSaldo) * 0.08, 1);
     const peak = daily.reduce(
       (max, ponto) => Math.max(max, ponto.entradas, Math.abs(ponto.saidas)),
       0,
@@ -63,13 +109,24 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
       maintainAspectRatio: false,
       interaction: { mode: 'index' as const, intersect: false },
       plugins: {
-        legend: metaFatLegend,
+        legend: {
+          ...metaFatLegend,
+          labels: {
+            ...metaFatLegend.labels,
+            pointStyle: (ctx: { datasetIndex: number }) => (
+              ctx.datasetIndex === 0 ? 'line' as const : 'rectRounded' as const
+            ),
+          },
+        },
         tooltip: {
           ...metaFatTooltip,
           footerColor: '#5c6770',
           callbacks: {
-            label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
-              `${ctx.dataset.label}: ${formatCurrency(Math.abs(ctx.parsed.y ?? 0))}`,
+            label: (ctx: { dataset: { label?: string; yAxisID?: string }; parsed: { y: number | null } }) => {
+              const value = ctx.parsed.y ?? 0;
+              const shown = ctx.dataset.yAxisID === 'ySaldo' ? value : Math.abs(value);
+              return `${ctx.dataset.label}: ${formatCurrency(shown)}`;
+            },
             footer: (items: { dataIndex: number }[]) => {
               const ponto = daily[items[0]?.dataIndex ?? -1];
               if (!ponto) return '';
@@ -92,14 +149,28 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
             maxTicksLimit: 16,
           },
         },
+        ySaldo: {
+          ...metaFatScales.y,
+          position: 'left' as const,
+          suggestedMin: minSaldo - span * 0.35,
+          suggestedMax: maxSaldo + span * 0.25,
+          title: axisTitle('Saldo'),
+          grid: { color: '#eef1f4', drawTicks: false },
+          ticks: {
+            ...metaFatScales.y.ticks,
+            callback: (val: string | number) => formatMetaFatAxis(val),
+          },
+        },
         y: {
           ...metaFatScales.y,
+          position: 'right' as const,
           stacked: true,
           min: -bound,
           max: bound,
+          title: axisTitle('No dia'),
           grid: {
-            color: (ctx: { tick: { value: number } }) => (ctx.tick.value === 0 ? '#c5ced6' : '#eef1f4'),
-            lineWidth: (ctx: { tick: { value: number } }) => (ctx.tick.value === 0 ? 1.5 : 1),
+            color: (ctx: { tick: { value: number } }) => (ctx.tick.value === 0 ? '#c5ced6' : 'transparent'),
+            lineWidth: (ctx: { tick: { value: number } }) => (ctx.tick.value === 0 ? 1.5 : 0),
           },
           ticks: {
             ...metaFatScales.y.ticks,
@@ -120,7 +191,7 @@ const CashflowChart: React.FC<CashflowChartProps> = ({ daily }) => {
 
   return (
     <div className="cashflow-chart-wrap">
-      <Bar data={chartData} options={options} />
+      <Chart type="bar" data={chartData} options={options} />
     </div>
   );
 };
