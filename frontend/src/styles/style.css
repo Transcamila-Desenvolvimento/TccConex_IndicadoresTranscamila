@@ -15817,7 +15817,7 @@ button.mkt-drive-browser-row:hover {
 }
 
 .cashflow-chart-card .cashflow-chart-pane-title {
-  margin: 0;
+  margin: 0 0 8px;
   color: #8b97a3;
   font-size: 12px;
   font-weight: 500;
