@@ -15815,6 +15815,19 @@ button.mkt-drive-browser-row:hover {
   font-weight: 500;
 }
 
+.cashflow-saldo-trend {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  background: #fff;
+  border: 1px solid #e7eaee;
+  border-radius: 8px;
+}
+
 .cashflow-chart-empty {
   flex: 1;
   display: flex;

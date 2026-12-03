@@ -18,7 +18,7 @@ Fonte: `IndicadoresWorkspace.tsx`. O prefixo é `/indicadores/`.
 | Satisfação dos Clientes | `satisfacao-clientes` | `/indicadores/gestao-qualidade/satisfacao-clientes` |
 | Olho vivo na estrada | `olho-vivo` | `/indicadores/frota/olho-vivo` |
 
-No fluxo de caixa, o gráfico de cima coloca as entradas acima de zero e as saídas abaixo de zero, no mesmo dia. O gráfico de baixo mostra o saldo projetado em barras. O card Caixa positivo até percorre a projeção a partir da posição até o último título ou ajuste. A data final do filtro não entra nesse cálculo.
+No fluxo de caixa, o gráfico de cima coloca as entradas acima de zero e as saídas abaixo de zero, no mesmo dia. O gráfico de baixo mostra o saldo projetado em barras azuis; saldo negativo desce em vermelho. A seta desse gráfico compara o último dia do período com o primeiro: verde quando sobe, vermelho quando cai. O card Caixa positivo até percorre a projeção a partir da posição até o último título ou ajuste. A data final do filtro não entra nesse cálculo.
 
 A home é `/indicadores`. Chave não liberada redireciona para essa home.
 
