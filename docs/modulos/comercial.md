@@ -20,6 +20,8 @@ Fonte: `ABA_ITEMS`, `GRUPOS_DE_ROTINA` e `ComercialWorkspace.tsx`.
 | Propostas | Propostas comerciais | `/comercial/propostas` |
 | Validação | Validação clientes | `/comercial/validacao-clientes` |
 
+A função `receber-email-proposta-expirada`, na aba Propostas comerciais, marca quem recebe o aviso das propostas expiradas. Ela não vem marcada por padrão. O usuário precisa estar ativo no Comercial e ter e-mail Google. Com o processo no ar, o aviso sai uma vez por dia às 16:00 no horário de Brasília. Se não houver proposta expirada, ou se ninguém estiver marcado para receber, nenhum e-mail é enviado naquele dia.
+
 `/comercial/parametros/logos` usa a mesma aba `cadastro-parametros`. `/comercial/parametros` e `/comercial/cadastros/parametros` redirecionam para `/comercial/parametros/prazos`.
 
 ## API e dados

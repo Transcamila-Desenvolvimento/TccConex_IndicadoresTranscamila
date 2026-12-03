@@ -1790,3 +1790,16 @@ def ensure_generalidades():
         ])
 
 
+class AvisoPropostaExpiradaEnvio(models.Model):
+    """Marca o dia em que o aviso das propostas expiradas já foi decidido."""
+
+    dia = models.DateField(unique=True)
+    enviado_em = models.DateTimeField(auto_now_add=True)
+    quantidade = models.PositiveIntegerField(default=0)
+    destinatarios = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = 'Envio do aviso de proposta expirada'
+        verbose_name_plural = 'Envios do aviso de proposta expirada'
+
+

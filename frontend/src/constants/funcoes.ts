@@ -297,6 +297,14 @@ export const FUNCAO_ITEMS = [
   },
   {
     module: 'Comercial',
+    aba: 'propostas-comerciais',
+    key: 'receber-email-proposta-expirada',
+    label: 'Receber e-mail de proposta expirada',
+    description: 'Recebe o aviso diário das propostas comerciais com validade vencida.',
+    optIn: true,
+  },
+  {
+    module: 'Comercial',
     aba: 'validacao-clientes',
     key: 'receber-email-homologacao',
     label: 'Receber e-mail de pendência',

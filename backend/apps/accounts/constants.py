@@ -168,6 +168,7 @@ FUNCOES_POR_AMBIENTE = {
         'gerenciar-produtos',
         'validar-clientes',
         'receber-email-homologacao',
+        'receber-email-proposta-expirada',
     }),
     'Suprimentos': frozenset({
         'cadastrar-uniformes',
