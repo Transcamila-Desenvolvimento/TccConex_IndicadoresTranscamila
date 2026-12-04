@@ -4,7 +4,7 @@ from apps.comercial.proposta_expirada_email import enviar_aviso_diario_se_devido
 
 
 class Command(BaseCommand):
-    help = 'Envia o aviso das propostas expiradas se já passou das 16:00 e o dia ainda não foi enviado.'
+    help = 'Envia o aviso das propostas expiradas se já passou das 09:00 e o dia ainda não foi enviado.'
 
     def handle(self, *args, **options):
         resultado = enviar_aviso_diario_se_devido()

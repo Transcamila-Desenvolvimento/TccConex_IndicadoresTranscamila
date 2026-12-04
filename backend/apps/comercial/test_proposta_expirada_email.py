@@ -12,7 +12,7 @@ from apps.comercial.proposta_expirada_email import enviar_aviso_diario_se_devido
 User = get_user_model()
 
 
-def _as_16h(dia, hora):
+def _as_hora(dia, hora):
     return timezone.make_aware(datetime(dia.year, dia.month, dia.day, hora, 0))
 
 
@@ -20,7 +20,7 @@ def _as_16h(dia, hora):
 class AvisoPropostaExpiradaEmailTests(TestCase):
     def setUp(self):
         self.hoje = timezone.localdate()
-        self.tarde = _as_16h(self.hoje, 16)
+        self.tarde = _as_hora(self.hoje, 9)
         User.objects.create_user(
             username='comercial_aviso_email',
             password='test123',
@@ -40,13 +40,13 @@ class AvisoPropostaExpiradaEmailTests(TestCase):
             cliente_nome='CCAB Agro',
         )
 
-    def test_antes_das_16_nao_envia(self):
+    def test_antes_das_9_nao_envia(self):
         self._expirada()
-        self.assertEqual(enviar_aviso_diario_se_devido(_as_16h(self.hoje, 15)), 'cedo')
+        self.assertEqual(enviar_aviso_diario_se_devido(_as_hora(self.hoje, 8)), 'cedo')
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(AvisoPropostaExpiradaEnvio.objects.filter(dia=self.hoje).exists())
 
-    def test_as_16_envia_uma_vez_para_quem_marcou(self):
+    def test_as_9_envia_uma_vez_para_quem_marcou(self):
         self._expirada()
         self.assertEqual(enviar_aviso_diario_se_devido(self.tarde), 'enviado')
         self.assertEqual(enviar_aviso_diario_se_devido(self.tarde), 'ja_enviado')
