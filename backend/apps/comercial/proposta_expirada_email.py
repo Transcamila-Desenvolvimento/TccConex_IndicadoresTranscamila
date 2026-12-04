@@ -1,4 +1,4 @@
-"""Aviso diário de propostas comerciais expiradas, às 16:00 de Brasília."""
+"""Aviso diário de propostas comerciais expiradas, às 09:00 de Brasília."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .proposta_tarifas import rotulo_revisao
 logger = logging.getLogger(__name__)
 
 MAX_PROPOSTAS_EMAIL = 40
-HORA_ENVIO = 16
+HORA_ENVIO = 9
 _agenda_iniciada = False
 
 
@@ -118,7 +118,7 @@ def _emails_destinatarios() -> list[str]:
 
 
 def enviar_aviso_diario_se_devido(agora=None) -> str:
-    """Envia no máximo um aviso por dia, só a partir das 16:00 no fuso do sistema."""
+    """Envia no máximo um aviso por dia, só a partir das 09:00 no fuso do sistema."""
     agora = timezone.localtime(agora or timezone.now())
     if agora.hour < HORA_ENVIO:
         return 'cedo'
