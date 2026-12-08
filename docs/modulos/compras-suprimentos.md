@@ -28,7 +28,7 @@ Fonte: `ABA_ITEMS`, grupos em `GRUPOS_DE_ROTINA`, e `SuprimentosWorkspace.tsx`.
 | Grupo | Menu | Caminho |
 |---|---|---|
 | | Home Suprimentos | `/suprimentos` |
-| Estoques | Controle papelaria | `/suprimentos/controle-estoque` |
+| Estoques | Controle papelaria | `/suprimentos/controle-estoque` — grade ERP com marca azul, abas, filtros, tabela zebrada, seleção e status outline |
 | Estoques | Controle Uniformes | `/suprimentos/controle-uniformes` |
 | Cadastros | Cadastro consumidores | `/suprimentos/cadastros/consumidores` |
 | Cadastros | Cadastro de medidas | `/suprimentos/cadastros/medidas` |

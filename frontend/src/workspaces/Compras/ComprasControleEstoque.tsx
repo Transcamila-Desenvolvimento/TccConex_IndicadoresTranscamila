@@ -11,6 +11,7 @@ import {
 import ItemsManagerModal from './modals/ItemsManagerModal';
 import EntradaModal from './modals/EntradaModal';
 import SaidaModal from './modals/SaidaModal';
+import '../Suprimentos/controleEpis.css';
 
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -19,6 +20,33 @@ const estoqueStatus = (qtdAtual: number, qtdMinima: number) => {
   if (qtdAtual === 0) return 'Esgotado';
   if (qtdAtual < qtdMinima) return 'Baixo';
   return 'Normal';
+};
+
+const StatusEstoqueIcone: React.FC<{ status: 'Normal' | 'Baixo' | 'Esgotado' }> = ({ status }) => {
+  const tom = status === 'Esgotado' ? 'esgotado' : status === 'Baixo' ? 'baixo' : 'normal';
+  return (
+    <span className={`epi-erp-status-box is-${tom}`} aria-hidden="true">
+      {status === 'Normal' && (
+        <svg viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M6.4 10.2 8.8 12.5 13.7 7.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+      {status === 'Baixo' && (
+        <svg viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M10 6.4v4.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="10" cy="13.5" r="1" fill="currentColor" />
+        </svg>
+      )}
+      {status === 'Esgotado' && (
+        <svg viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M7.2 7.2 12.8 12.8M12.8 7.2 7.2 12.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      )}
+    </span>
+  );
 };
 
 function usePaginacao<T>(items: T[]) {
@@ -76,10 +104,11 @@ const ComprasControleEstoque: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'Todos' | 'Normal' | 'Baixo' | 'Esgotado'>('Todos');
 
   const [modalType, setModalType] = useState<'saida' | 'entrada' | null>(null);
-  const [modalInitialItemId, setModalInitialItemId] = useState('');
+  const [modalInitialItemIds, setModalInitialItemIds] = useState<string[]>([]);
 
   const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [isItemsManagerOpen, setIsItemsManagerOpen] = useState(false);
+  const [selecionados, setSelecionados] = useState<string[]>([]);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
 
   const itensQuery = useItensEstoque();
@@ -169,93 +198,50 @@ const ComprasControleEstoque: React.FC = () => {
   const paginacaoEntradas = usePaginacao(entradas);
   const paginacaoSaidas = usePaginacao(saidas);
 
-  const stats = useMemo(() => {
-    const totalItens = stockItems.length;
-    const estoqueBaixo = stockItems.filter((item) => item.qtdAtual > 0 && item.qtdAtual < item.qtdMinima).length;
-    const semEstoque = stockItems.filter((item) => item.qtdAtual === 0).length;
-    return { totalItens, estoqueBaixo, semEstoque };
-  }, [stockItems]);
+  const idsVisiveis = paginacaoEstoque.paged.map((item) => item.id);
+  const todosMarcados = idsVisiveis.length > 0 && idsVisiveis.every((id) => selecionados.includes(id));
+  const algumMarcado = idsVisiveis.some((id) => selecionados.includes(id));
 
-  const openEntradaModal = (itemId = '') => {
-    setModalInitialItemId(itemId);
+  const alternarSelecao = (id: string) => {
+    setSelecionados((atual) => (atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]));
+  };
+
+  const alternarTodos = () => {
+    setSelecionados((atual) => (
+      todosMarcados
+        ? atual.filter((id) => !idsVisiveis.includes(id))
+        : [...new Set([...atual, ...idsVisiveis])]
+    ));
+  };
+
+  const openEntradaModal = (itemIds: string[] = []) => {
+    setIsActionsOpen(false);
+    setModalInitialItemIds(itemIds);
     setModalType('entrada');
   };
 
-  const openSaidaModal = (itemId = '') => {
-    setModalInitialItemId(itemId);
+  const openSaidaModal = (itemIds: string[] = []) => {
+    setIsActionsOpen(false);
+    setModalInitialItemIds(itemIds);
     setModalType('saida');
   };
 
+  const abrirSaidaSelecionados = () => openSaidaModal(selecionados);
+  const abrirCompraSelecionados = () => openEntradaModal(selecionados);
+
+  const inicioEstoque = filteredItems.length === 0 ? 0 : (paginacaoEstoque.page - 1) * paginacaoEstoque.pageSize + 1;
+  const fimEstoque = Math.min(paginacaoEstoque.page * paginacaoEstoque.pageSize, filteredItems.length);
+  const inicioEntradas = entradas.length === 0 ? 0 : (paginacaoEntradas.page - 1) * paginacaoEntradas.pageSize + 1;
+  const fimEntradas = Math.min(paginacaoEntradas.page * paginacaoEntradas.pageSize, entradas.length);
+  const inicioSaidas = saidas.length === 0 ? 0 : (paginacaoSaidas.page - 1) * paginacaoSaidas.pageSize + 1;
+  const fimSaidas = Math.min(paginacaoSaidas.page * paginacaoSaidas.pageSize, saidas.length);
+
   return (
-    <div className="estoque-page">
-
-      {/* Header e Toolbar */}
-      <header className="view-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: '5px', height: '18px', backgroundColor: '#118CC4' }} />
-          <h1 className="view-page-title">Controle papelaria</h1>
-        </div>
-
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <button
-            type="button"
-            onClick={() => openSaidaModal()}
-            className="reports-action-btn primary"
-            style={{ backgroundColor: '#118CC4', borderColor: '#118CC4' }}
-          >
-            <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span>Protocolo de Saída</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openEntradaModal()}
-            className="reports-action-btn secondary"
-          >
-            <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 1.968-4.716 2.517-7.221a.75.75 0 00-.728-.917H5.106M7.5 14.25L5.106 5.25M7.5 14.25L4.5 20.25M18.75 20.25a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM8.25 20.25a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
-            </svg>
-            <span>Registrar Compra</span>
-          </button>
-
-          <div className="reports-dropdown-wrapper" ref={actionsMenuRef}>
-            <button
-              type="button"
-              className="reports-action-btn secondary"
-              onClick={() => setIsActionsOpen((v) => !v)}
-            >
-              <span>Outras Ações</span>
-              <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <div className={`reports-dropdown-menu reports-dropdown-menu--wide ${isActionsOpen ? 'show' : ''}`}>
-              <span className="reports-dropdown-item" onClick={() => openAction(setIsItemsManagerOpen)}>Gerenciar Itens Cadastrados</span>
-              <div className="reports-dropdown-divider" />
-              <span className="reports-dropdown-item" onClick={handleExportLowStockPdf}>Relatório PDF: Estoque Baixo/Esgotado</span>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="dashboard-stats-grid" style={{ marginBottom: '12px' }}>
-        <div className="stat-card card-positive">
-          <div className="stat-card-label">Total de Itens Cadastrados</div>
-          <div className="stat-card-value">{stats.totalItens}</div>
-          <div className="stat-card-desc">Materiais sob controle no almoxarifado</div>
-        </div>
-        <div className="stat-card card-neutral">
-          <div className="stat-card-label">Estoque Baixo</div>
-          <div className="stat-card-value">{stats.estoqueBaixo}</div>
-          <div className="stat-card-desc">Necessitam de nova compra em breve</div>
-        </div>
-        <div className="stat-card card-negative">
-          <div className="stat-card-label">Esgotado / Sem Estoque</div>
-          <div className="stat-card-value">{stats.semEstoque}</div>
-          <div className="stat-card-desc">Itens zerados no almoxarifado</div>
-        </div>
-      </div>
+    <div className="epi-erp epi-erp--lista">
+      <h1 className="epi-erp-titulo">
+        <span className="epi-erp-titulo-marca" aria-hidden="true" />
+        Controle papelaria
+      </h1>
 
       <div className="reports-tabs-bar">
         <button
@@ -281,277 +267,278 @@ const ComprasControleEstoque: React.FC = () => {
         </button>
       </div>
 
-      {activeView === 'estoque' && (
-        <>
-          <div className="reports-filters-bar">
-            <div className="reports-filter-left">
-              <div className="reports-filter-icon-label">
-                <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
-                </svg>
-                <span>Filtrar</span>
-              </div>
-              <div className="reports-search-wrapper">
-                <svg className="search-icon" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.637 10.637z" />
-                </svg>
-                <input
-                  type="text"
-                  placeholder="Buscar na tabela..."
-                  value={searchTerm}
-                  onChange={(e) => { setSearchTerm(e.target.value); paginacaoEstoque.setPage(1); }}
-                />
-              </div>
-              <div className="reports-select-wrapper">
-                <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'Todos' | 'Normal' | 'Baixo' | 'Esgotado'); paginacaoEstoque.setPage(1); }}>
-                  <option value="Todos">Status: Todos</option>
-                  <option value="Normal">Normal</option>
-                  <option value="Baixo">Baixo</option>
-                  <option value="Esgotado">Esgotado</option>
-                </select>
-              </div>
+      {activeView === 'estoque' ? (
+        <div className="reports-filters-bar">
+          <div className="reports-filter-left">
+            <div className="reports-filter-icon-label">
+              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
+              </svg>
+              <span>Filtrar</span>
+            </div>
+            <div className="reports-search-wrapper">
+              <svg className="search-icon" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.637 10.637z" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Buscar item..."
+                value={searchTerm}
+                onChange={(e) => { setSearchTerm(e.target.value); paginacaoEstoque.setPage(1); }}
+              />
+            </div>
+            <div className="reports-select-wrapper">
+              <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'Todos' | 'Normal' | 'Baixo' | 'Esgotado'); paginacaoEstoque.setPage(1); }}>
+                <option value="Todos">Status: Todos</option>
+                <option value="Normal">Normal</option>
+                <option value="Baixo">Baixo</option>
+                <option value="Esgotado">Esgotado</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              className="reports-action-btn secondary"
+              onClick={() => {
+                setSearchTerm('');
+                setStatusFilter('Todos');
+                paginacaoEstoque.setPage(1);
+              }}
+            >
+              Limpar Filtros
+            </button>
+          </div>
+          <div className="reports-filter-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="reports-records-count"><strong>{filteredItems.length}</strong> Registros</span>
+            <button type="button" onClick={abrirSaidaSelecionados} className="reports-action-btn secondary">
+              Protocolo de Saída
+            </button>
+            <button type="button" onClick={abrirCompraSelecionados} className="reports-action-btn primary">
+              Registrar Compra
+            </button>
+            <div className="reports-dropdown-wrapper" ref={actionsMenuRef}>
               <button
                 type="button"
                 className="reports-action-btn secondary"
-                onClick={() => {
-                  setSearchTerm('');
-                  setStatusFilter('Todos');
-                  paginacaoEstoque.setPage(1);
-                }}
+                onClick={() => setIsActionsOpen((v) => !v)}
               >
-                Limpar Filtros
+                <span>Ações{selecionados.length > 0 ? ` (${selecionados.length})` : ''}</span>
+                <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
               </button>
-            </div>
-
-            <div className="reports-filter-right">
-              <span className="reports-records-count"><strong>{filteredItems.length}</strong> Registros</span>
+              <div className={`reports-dropdown-menu reports-dropdown-menu--wide ${isActionsOpen ? 'show' : ''}`}>
+                <span className="reports-dropdown-item" onClick={() => openAction(setIsItemsManagerOpen)}>Gerenciar itens</span>
+                <span className="reports-dropdown-item" onClick={handleExportLowStockPdf}>Estoque baixo/esgotado</span>
+              </div>
             </div>
           </div>
+        </div>
+      ) : (
+        <div className="reports-filters-bar">
+          <div className="reports-filter-left">
+            <div className="reports-filter-icon-label">
+              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
+              </svg>
+              <span>Filtrar</span>
+            </div>
+          </div>
+          <div className="reports-filter-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="reports-records-count">
+              <strong>{activeView === 'entradas' ? entradas.length : saidas.length}</strong> Registros
+            </span>
+            {activeView === 'entradas' ? (
+              <button type="button" onClick={() => openEntradaModal([])} className="reports-action-btn primary">
+                Registrar Compra
+              </button>
+            ) : (
+              <button type="button" onClick={() => openSaidaModal([])} className="reports-action-btn primary">
+                Protocolo de Saída
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-          <div className="erp-card reports-table-card estoque-table-card">
-            <QueryDataPanel
-              query={itensQuery}
-              loadingMessage="Carregando itens do estoque..."
-              refreshingMessage="Atualizando estoque..."
-              errorMessage="Não foi possível carregar o estoque. Tente novamente."
-            >
-              <div className="table-container">
-                <table className="erp-table reports-table estoque-grade estoque-grade--saldo">
-                  <colgroup>
-                    <col className="col-item" />
-                    <col className="col-qtd" />
-                    <col className="col-qtd" />
-                    <col className="col-status" />
-                    <col className="col-acoes" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Qtd Atual</th>
-                      <th>Qtd Mínima</th>
-                      <th>Status</th>
-                      <th>Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {canShowEmptyItens && filteredItems.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} style={{ padding: '32px 14px', textAlign: 'center', color: '#94a3b8', background: '#ffffff' }}>
-                          Nenhum item localizado no estoque.
+      {activeView === 'estoque' && (
+        <QueryDataPanel
+          query={itensQuery}
+          variant="page"
+          loadingMessage="Carregando itens do estoque..."
+          refreshingMessage="Atualizando estoque..."
+          errorMessage="Não foi possível carregar o estoque. Tente novamente."
+        >
+          <div className="epi-erp-resultados">
+            Resultados: {filteredItems.length === 0 ? '0' : `${inicioEstoque} a ${fimEstoque}`} de {filteredItems.length}.
+          </div>
+          <div className="epi-erp-grade-wrap">
+            <table className="epi-erp-grade">
+              <thead>
+                <tr>
+                  <th style={{ width: '40px' }}>
+                    <input
+                      className="epi-erp-check"
+                      type="checkbox"
+                      aria-label="Selecionar todos os itens visíveis"
+                      checked={todosMarcados}
+                      ref={(elemento) => { if (elemento) elemento.indeterminate = algumMarcado && !todosMarcados; }}
+                      onChange={alternarTodos}
+                    />
+                  </th>
+                  <th>Item</th>
+                  <th>Qtd Atual</th>
+                  <th>Qtd Mínima</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {canShowEmptyItens && filteredItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="epi-erp-vazio">Nenhum item localizado no estoque.</td>
+                  </tr>
+                ) : (
+                  paginacaoEstoque.paged.map((item) => {
+                    const statusLabel = estoqueStatus(item.qtdAtual, item.qtdMinima);
+                    return (
+                      <tr key={item.id}>
+                        <td>
+                          <input
+                            className="epi-erp-check"
+                            type="checkbox"
+                            aria-label={`Selecionar ${item.nome}`}
+                            checked={selecionados.includes(item.id)}
+                            onChange={() => alternarSelecao(item.id)}
+                          />
+                        </td>
+                        <td className="epi-item-nome">{item.nome}</td>
+                        <td className="epi-num">{item.qtdAtual} {item.unidade}</td>
+                        <td className="epi-num">{item.qtdMinima} {item.unidade}</td>
+                        <td>
+                          <span className="epi-erp-tag">
+                            <StatusEstoqueIcone status={statusLabel} />
+                            {statusLabel}
+                          </span>
                         </td>
                       </tr>
-                    ) : (
-                      paginacaoEstoque.paged.map((item, idx) => {
-                        const statusLabel = estoqueStatus(item.qtdAtual, item.qtdMinima);
-                        return (
-                          <tr key={item.id} className={idx % 2 === 1 ? 'zebra-row' : ''}>
-                            <td style={{ fontWeight: 600 }}>{item.nome}</td>
-                            <td>{item.qtdAtual} {item.unidade}</td>
-                            <td>{item.qtdMinima} {item.unidade}</td>
-                            <td>
-                              <span style={{
-                                display: 'inline-block',
-                                padding: '2px 10px',
-                                borderRadius: '9999px',
-                                fontSize: '12px',
-                                fontWeight: 600,
-                                color: statusLabel === 'Esgotado' ? '#dc2626' : statusLabel === 'Baixo' ? '#d97706' : '#16a34a',
-                                border: `1.5px solid ${statusLabel === 'Esgotado' ? '#dc2626' : statusLabel === 'Baixo' ? '#d97706' : '#16a34a'}`,
-                                backgroundColor: '#ffffff',
-                              }}>
-                                {statusLabel}
-                              </span>
-                            </td>
-                            <td>
-                              <div style={{ display: 'flex', gap: '6px' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => openSaidaModal(item.id)}
-                                  className="btn-table-action delete"
-                                  title="Registrar Saída"
-                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                >
-                                  <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6A2.25 2.25 0 0 0 5.25 5.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
-                                  </svg>
-                                  Saída
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openEntradaModal(item.id)}
-                                  className="btn-table-action"
-                                  title="Registrar Compra (Entrada)"
-                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                >
-                                  <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
-                                  </svg>
-                                  Compra
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              <BarraPaginacao id="estoque-saldo-page-size" paginacao={paginacaoEstoque} />
-            </QueryDataPanel>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-        </>
+          <BarraPaginacao id="estoque-saldo-page-size" paginacao={paginacaoEstoque} />
+        </QueryDataPanel>
       )}
 
       {activeView === 'entradas' && (
-        <div className="erp-card reports-table-card estoque-table-card">
-          <QueryDataPanel
-            query={entradasQuery}
-            loadingMessage="Carregando compras..."
-            refreshingMessage="Atualizando compras..."
-            errorMessage="Não foi possível carregar as compras. Tente novamente."
-          >
-            <div className="table-container">
-              <table className="erp-table reports-table estoque-grade estoque-grade--entradas">
-                <colgroup>
-                  <col className="col-item" />
-                  <col className="col-data" />
-                  <col className="col-qtd" />
-                  <col className="col-valor" />
-                  <col className="col-nome" />
-                </colgroup>
-                <thead>
+        <QueryDataPanel
+          query={entradasQuery}
+          variant="page"
+          loadingMessage="Carregando compras..."
+          refreshingMessage="Atualizando compras..."
+          errorMessage="Não foi possível carregar as compras. Tente novamente."
+        >
+          <div className="epi-erp-resultados">
+            Resultados: {entradas.length === 0 ? '0' : `${inicioEntradas} a ${fimEntradas}`} de {entradas.length}.
+          </div>
+          <div className="epi-erp-grade-wrap">
+            <table className="epi-erp-grade">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Data da Compra</th>
+                  <th>Quantidade</th>
+                  <th>Valor Unitário</th>
+                  <th>Fornecedor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {canShowEmptyEntradas && entradas.length === 0 ? (
                   <tr>
-                    <th>Item</th>
-                    <th>Data da Compra</th>
-                    <th>Quantidade</th>
-                    <th>Valor Unitário</th>
-                    <th>Fornecedor</th>
+                    <td colSpan={5} className="epi-erp-vazio">Nenhuma compra registrada.</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {canShowEmptyEntradas && entradas.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} style={{ padding: '32px 14px', textAlign: 'center', color: '#94a3b8', background: '#ffffff' }}>
-                        Nenhuma compra registrada.
+                ) : (
+                  paginacaoEntradas.paged.map((ent) => (
+                    <tr key={ent.id}>
+                      <td className="epi-item-nome">{ent.itemNome}</td>
+                      <td>{new Date(`${ent.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
+                      <td className="epi-num">{ent.quantidade}</td>
+                      <td className="epi-num">
+                        {ent.valorUnitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                       </td>
+                      <td>{ent.fornecedorNome}</td>
                     </tr>
-                  ) : (
-                    paginacaoEntradas.paged.map((ent, idx) => (
-                      <tr key={ent.id} className={idx % 2 === 1 ? 'zebra-row' : ''}>
-                        <td style={{ fontWeight: 600 }}>{ent.itemNome}</td>
-                        <td style={{ color: '#64748b' }}>{new Date(`${ent.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
-                        <td>{ent.quantidade}</td>
-                        <td>
-                          {ent.valorUnitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                        </td>
-                        <td>{ent.fornecedorNome}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <BarraPaginacao id="estoque-entradas-page-size" paginacao={paginacaoEntradas} />
-          </QueryDataPanel>
-        </div>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <BarraPaginacao id="estoque-entradas-page-size" paginacao={paginacaoEntradas} />
+        </QueryDataPanel>
       )}
 
       {activeView === 'saidas' && (
-        <div className="erp-card reports-table-card estoque-table-card">
-          <QueryDataPanel
-            query={saidasQuery}
-            loadingMessage="Carregando protocolo de saída..."
-            refreshingMessage="Atualizando protocolo de saída..."
-            errorMessage="Não foi possível carregar o protocolo de saída. Tente novamente."
-          >
-            <div className="table-container">
-              <table className="erp-table reports-table estoque-grade estoque-grade--saidas">
-                <colgroup>
-                  <col className="col-item" />
-                  <col className="col-data" />
-                  <col className="col-qtd" />
-                  <col className="col-nome" />
-                  <col className="col-nome" />
-                </colgroup>
-                <thead>
+        <QueryDataPanel
+          query={saidasQuery}
+          variant="page"
+          loadingMessage="Carregando protocolo de saída..."
+          refreshingMessage="Atualizando protocolo de saída..."
+          errorMessage="Não foi possível carregar o protocolo de saída. Tente novamente."
+        >
+          <div className="epi-erp-resultados">
+            Resultados: {saidas.length === 0 ? '0' : `${inicioSaidas} a ${fimSaidas}`} de {saidas.length}.
+          </div>
+          <div className="epi-erp-grade-wrap">
+            <table className="epi-erp-grade">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Data</th>
+                  <th>Quantidade</th>
+                  <th>Setor</th>
+                  <th>Colaborador</th>
+                </tr>
+              </thead>
+              <tbody>
+                {canShowEmptySaidas && saidas.length === 0 ? (
                   <tr>
-                    <th>Item</th>
-                    <th>Data</th>
-                    <th>Quantidade</th>
-                    <th>Setor</th>
-                    <th>Colaborador</th>
+                    <td colSpan={5} className="epi-erp-vazio">Nenhuma saída registrada no protocolo.</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {canShowEmptySaidas && saidas.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} style={{ padding: '32px 14px', textAlign: 'center', color: '#94a3b8', background: '#ffffff' }}>
-                        Nenhuma saída registrada no protocolo.
-                      </td>
+                ) : (
+                  paginacaoSaidas.paged.map((sai) => (
+                    <tr key={sai.id}>
+                      <td className="epi-item-nome">{sai.itemNome}</td>
+                      <td>{new Date(`${sai.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
+                      <td className="epi-num">{sai.quantidade}</td>
+                      <td>{sai.setorNome}</td>
+                      <td>{sai.colaboradorNome}</td>
                     </tr>
-                  ) : (
-                    paginacaoSaidas.paged.map((sai, idx) => (
-                      <tr key={sai.id} className={idx % 2 === 1 ? 'zebra-row' : ''}>
-                        <td style={{ fontWeight: 600 }}>{sai.itemNome}</td>
-                        <td style={{ color: '#64748b' }}>{new Date(`${sai.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
-                        <td>{sai.quantidade}</td>
-                        <td>{sai.setorNome}</td>
-                        <td>{sai.colaboradorNome}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <BarraPaginacao id="estoque-saidas-page-size" paginacao={paginacaoSaidas} />
-          </QueryDataPanel>
-        </div>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <BarraPaginacao id="estoque-saidas-page-size" paginacao={paginacaoSaidas} />
+        </QueryDataPanel>
       )}
 
-      {/* --- MODAIS --- */}
-
-      {/* Modal 1: Registrar Compra (Entrada) — múltiplos itens */}
       {modalType === 'entrada' && (
         <EntradaModal
-          initialItemId={modalInitialItemId}
+          initialItemIds={modalInitialItemIds}
           onClose={() => setModalType(null)}
         />
       )}
 
-      {/* Modal 2: Protocolo de Saída — múltiplos itens */}
       {modalType === 'saida' && (
         <SaidaModal
-          initialItemId={modalInitialItemId}
+          initialItemIds={modalInitialItemIds}
           onClose={() => setModalType(null)}
         />
       )}
 
-      {/* Modais de gerenciamento (Outras Ações) */}
       {isItemsManagerOpen && (
         <ItemsManagerModal onClose={() => setIsItemsManagerOpen(false)} />
       )}
-
     </div>
   );
 };

@@ -9,12 +9,13 @@ interface EntradaLineForm {
 
 interface EntradaModalProps {
   initialItemId?: string;
+  initialItemIds?: string[];
   onClose: () => void;
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-const EntradaModal: React.FC<EntradaModalProps> = ({ initialItemId, onClose }) => {
+const EntradaModal: React.FC<EntradaModalProps> = ({ initialItemId, initialItemIds, onClose }) => {
   const itensQuery = useItensEstoque();
   const fornecedoresQuery = useFornecedores();
   const registrarCompra = useRegistrarCompra();
@@ -25,9 +26,14 @@ const EntradaModal: React.FC<EntradaModalProps> = ({ initialItemId, onClose }) =
 
   const [date, setDate] = useState(todayIso());
   const [fornecedorId, setFornecedorId] = useState('');
-  const [lines, setLines] = useState<EntradaLineForm[]>(() =>
-    initialItemId ? [{ itemId: initialItemId, qty: 1, unitValue: 0 }] : [{ itemId: '', qty: 1, unitValue: 0 }],
-  );
+  const [lines, setLines] = useState<EntradaLineForm[]>(() => {
+    const ids = initialItemIds?.length
+      ? [...new Set(initialItemIds)]
+      : (initialItemId ? [initialItemId] : []);
+    return ids.length > 0
+      ? ids.map((itemId) => ({ itemId, qty: 1, unitValue: 0 }))
+      : [{ itemId: '', qty: 1, unitValue: 0 }];
+  });
 
   const usedIds = (excludeIndex: number) => lines.filter((_, i) => i !== excludeIndex).map((l) => l.itemId);
 

@@ -14,18 +14,24 @@ interface SaidaLineForm {
 
 interface SaidaModalProps {
   initialItemId?: string;
+  initialItemIds?: string[];
   onClose: () => void;
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-const SaidaModal: React.FC<SaidaModalProps> = ({ initialItemId, onClose }) => {
+const SaidaModal: React.FC<SaidaModalProps> = ({ initialItemId, initialItemIds, onClose }) => {
   const [date, setDate] = useState(todayIso());
   const [setorId, setSetorId] = useState('');
   const [colaboradorId, setColaboradorId] = useState('');
-  const [lines, setLines] = useState<SaidaLineForm[]>(() =>
-    initialItemId ? [{ itemId: initialItemId, qty: 1 }] : [{ itemId: '', qty: 1 }],
-  );
+  const [lines, setLines] = useState<SaidaLineForm[]>(() => {
+    const ids = initialItemIds?.length
+      ? [...new Set(initialItemIds)]
+      : (initialItemId ? [initialItemId] : []);
+    return ids.length > 0
+      ? ids.map((itemId) => ({ itemId, qty: 1 }))
+      : [{ itemId: '', qty: 1 }];
+  });
 
   const itensQuery = useItensEstoque();
   const setoresQuery = useSetoresCompras();

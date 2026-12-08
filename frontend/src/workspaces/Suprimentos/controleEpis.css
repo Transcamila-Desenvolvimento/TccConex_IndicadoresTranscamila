@@ -1,0 +1,430 @@
+﻿/* Grade ERP (EPI e papelaria): faixa de pesquisa + tabela azul. Escopo: .epi-erp */
+
+.epi-erp {
+  padding: 6px 10px 12px;
+  color: #374151;
+  font-size: 12px;
+  background: #ffffff;
+}
+
+/* Papelaria: a listagem preenche a altura e a paginação fica na base. */
+.content:has(.epi-erp--lista) {
+  overflow: hidden;
+}
+
+.epi-erp--lista {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.epi-erp--lista > .epi-erp-titulo,
+.epi-erp--lista > .reports-tabs-bar,
+.epi-erp--lista > .reports-filters-bar {
+  flex-shrink: 0;
+}
+
+.epi-erp--lista > .async-query-content--page,
+.epi-erp--lista > .async-query-loading,
+.epi-erp--lista > .async-query-error {
+  flex: 1;
+  min-height: 0;
+}
+
+.epi-erp--lista .async-query-content-body--page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.epi-erp--lista .epi-erp-resultados {
+  flex-shrink: 0;
+}
+
+.epi-erp--lista .epi-erp-grade-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.epi-erp--lista .erp-pagination-bar {
+  flex-shrink: 0;
+  margin-top: auto;
+  background: #ffffff;
+}
+
+.epi-erp-titulo-marca {
+  width: 6px;
+  height: 22px;
+  background: #3d8fd6;
+  flex-shrink: 0;
+}
+
+.epi-erp-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 14px;
+  font-size: 19px;
+  font-weight: 400;
+  color: #1f2937;
+  line-height: 1.3;
+}
+
+.epi-erp-icone-btn {
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.epi-erp-icone-btn:hover {
+  color: #1f2937;
+}
+
+.epi-erp .reports-tabs-bar {
+  margin: 0 0 12px;
+}
+
+.epi-erp .reports-tab-btn.active {
+  color: #3d8fd6;
+  border-bottom-color: #3d8fd6;
+}
+
+.epi-erp .reports-action-btn.primary {
+  background-color: #3d8fd6;
+  border-color: #3d8fd6;
+}
+
+.epi-erp .reports-action-btn.primary:hover {
+  background-color: #3278b8;
+  border-color: #3278b8;
+}
+
+.epi-erp .reports-action-btn.primary:active {
+  background-color: #2b6aa3;
+  border-color: #2b6aa3;
+}
+
+
+.epi-venda {
+  margin-top: 16px;
+  border: 1px solid #dde2e8;
+}
+
+.epi-venda-cabeca,
+.epi-venda-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 96px 96px 28px;
+  gap: 8px;
+  align-items: center;
+}
+
+.epi-venda-cabeca {
+  padding: 8px 10px;
+  background: #3d8fd6;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.epi-venda-cabeca span:nth-child(2) {
+  text-align: center;
+}
+
+.epi-venda-cabeca span:nth-child(3),
+.epi-venda-cabeca span:nth-child(4) {
+  text-align: right;
+}
+
+.epi-venda-lista {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.epi-venda-cabeca {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.epi-venda-linha {
+  padding: 4px 10px;
+  border-top: 1px solid #dde2e8;
+  background: #ffffff;
+}
+
+.epi-venda-linha:nth-child(even) {
+  background: #f4f5f7;
+}
+
+.epi-venda-linha .form-input {
+  border: 0;
+  background: transparent;
+  height: 28px;
+  padding: 0 4px;
+  box-shadow: none;
+}
+
+.epi-venda-linha input[type='number'] {
+  width: 56px;
+  margin-left: auto;
+  border: 1px solid #dde2e8;
+  background: #ffffff;
+}
+
+.epi-venda .form-input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin-top: 0;
+  padding: 4px 8px;
+  border-radius: 0;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.epi-venda-linha .form-input {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+}
+
+.epi-venda-linha input[type='number'] {
+  text-align: center;
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
+.epi-venda-valor {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #1f2937;
+}
+
+.epi-venda-valor.is-vazio {
+  color: #b45309;
+  font-size: 11px;
+}
+
+.epi-venda-remover {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.epi-venda-remover:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.epi-venda-rodape {
+  padding: 10px;
+  border-top: 1px solid #dde2e8;
+}
+
+.epi-venda-fechamento {
+  width: min(260px, 100%);
+  margin-top: 10px;
+  margin-left: auto;
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 8px 12px;
+  align-items: center;
+  color: #374151;
+  font-variant-numeric: tabular-nums;
+}
+
+.epi-venda-fechamento label {
+  display: contents;
+  color: #6b7280;
+}
+
+.epi-venda-fechamento strong {
+  text-align: right;
+  color: #1f2937;
+}
+
+.epi-erp-resultados {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.epi-erp-grade-wrap {
+  overflow-x: auto;
+  background: #ffffff;
+}
+
+.epi-erp-grade {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.epi-erp-grade thead th {
+  background: #3d8fd6;
+  color: #ffffff;
+  font-weight: 600;
+  padding: 12px 10px;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: middle;
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.epi-erp-grade thead th:last-child,
+.epi-erp-grade tbody td:last-child {
+  border-right: 0;
+}
+
+.epi-erp-grade tbody td {
+  border: 0;
+  border-right: 1px solid #dde2e8;
+  border-bottom: 1px solid #dde2e8;
+  height: 44px;
+  padding: 4px 10px;
+  color: #374151;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.epi-erp-grade tbody tr:nth-child(even) td {
+  background: #f4f5f7;
+}
+
+.epi-erp-grade tbody tr:hover td {
+  background: #e5e7eb;
+}
+
+.epi-erp-grade .epi-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.epi-erp-grade .epi-centro {
+  text-align: left;
+}
+
+.epi-erp-grade .epi-item-nome {
+  min-width: 190px;
+  color: #1f2937;
+}
+
+.epi-erp-grade .epi-item-sub {
+  display: block;
+  font-size: 10px;
+  line-height: 12px;
+  color: #9ca3af;
+  white-space: normal;
+}
+
+.epi-erp-check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #3d8fd6;
+  cursor: pointer;
+}
+
+.epi-erp-info {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #3d8fd6;
+  color: #ffffff;
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.epi-erp-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.epi-erp-etiqueta i {
+  color: #9ca3af;
+  font-size: 13px;
+}
+
+.epi-erp-link {
+  border: 0;
+  background: transparent;
+  color: #2f6aa3;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0;
+}
+
+.epi-erp-link:hover {
+  text-decoration: underline;
+}
+
+/* Status em texto, com ponto plano (estilo Power BI) */
+.epi-erp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: #374151;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.epi-erp-status-box {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.epi-erp-status-box svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.epi-erp-status-box.is-normal {
+  background: #ebf7ed;
+  color: #2d8a5b;
+}
+
+.epi-erp-status-box.is-baixo {
+  background: #fff4e5;
+  color: #c88a2e;
+}
+
+.epi-erp-status-box.is-esgotado {
+  background: #ffedeb;
+  color: #c25353;
+}
+
+.epi-erp-vazio {
+  padding: 20px;
+  text-align: center;
+  color: #9ca3af;
+}
