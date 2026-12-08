@@ -383,44 +383,40 @@
 .epi-erp-tag {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 0;
-  font-size: 12px;
-  font-weight: 400;
-  color: #374151;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
   background: transparent;
   white-space: nowrap;
 }
 
-.epi-erp-status-box {
-  width: 22px;
-  height: 22px;
+.epi-erp-status-icon {
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
+  background: transparent;
 }
 
-.epi-erp-status-box svg {
-  width: 18px;
-  height: 18px;
+.epi-erp-status-icon svg {
+  width: 20px;
+  height: 20px;
   display: block;
 }
 
-.epi-erp-status-box.is-normal {
-  background: #ebf7ed;
-  color: #2d8a5b;
+.epi-erp-status-icon.is-normal {
+  color: #25865b;
 }
 
-.epi-erp-status-box.is-baixo {
-  background: #fff4e5;
-  color: #c88a2e;
+.epi-erp-status-icon.is-baixo {
+  color: #c58a32;
 }
 
-.epi-erp-status-box.is-esgotado {
-  background: #ffedeb;
-  color: #c25353;
+.epi-erp-status-icon.is-esgotado {
+  color: #c34d4d;
 }
 
 .epi-erp-vazio {
