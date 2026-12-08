@@ -25,24 +25,23 @@ const estoqueStatus = (qtdAtual: number, qtdMinima: number) => {
 const StatusEstoqueIcone: React.FC<{ status: 'Normal' | 'Baixo' | 'Esgotado' }> = ({ status }) => {
   const tom = status === 'Esgotado' ? 'esgotado' : status === 'Baixo' ? 'baixo' : 'normal';
   return (
-    <span className={`epi-erp-status-box is-${tom}`} aria-hidden="true">
+    <span className={`epi-erp-status-icon is-${tom}`} aria-hidden="true">
       {status === 'Normal' && (
-        <svg viewBox="0 0 20 20" fill="none">
-          <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M6.4 10.2 8.8 12.5 13.7 7.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+          <path d="m10.97 4.97-.02.022-3.473 4.425-2.093-2.094a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05" />
         </svg>
       )}
       {status === 'Baixo' && (
-        <svg viewBox="0 0 20 20" fill="none">
-          <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M10 6.4v4.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="10" cy="13.5" r="1" fill="currentColor" />
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+          <path d="M7.002 11a1 1 0 1 1 2 0 1 1 0 0 1-2 0M7.1 4.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0z" />
         </svg>
       )}
       {status === 'Esgotado' && (
-        <svg viewBox="0 0 20 20" fill="none">
-          <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M7.2 7.2 12.8 12.8M12.8 7.2 7.2 12.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+          <path d="M11.354 4.646a.5.5 0 0 0-.708 0l-6 6a.5.5 0 0 0 .708.708l6-6a.5.5 0 0 0 0-.708" />
         </svg>
       )}
     </span>
