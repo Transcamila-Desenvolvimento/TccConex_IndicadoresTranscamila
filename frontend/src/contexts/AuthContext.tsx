@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '../types/domain';
-import { apiService } from '../services/apiService';
+import { apiService, SESSION_EXPIRED_EVENT } from '../services/apiService';
 import { endpointDoNavegador } from '../services/webPush';
 import { ACTIVE_ENVIRONMENTS, environmentRequiresFilial, normalizeEnvironment } from '../constants/environments';
 import { branchesForModule } from '../constants/filiais';
@@ -61,6 +61,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  // Sessão revogada no servidor (logout noutro cliente / novo login) → limpa o estado local.
+  useEffect(() => {
+    const onExpired = () => {
+      setSessionActive(false);
+      queryClient.setQueryData(AUTH_PROFILE_QUERY_KEY, null);
+      queryClient.removeQueries({ queryKey: ['camilo'] });
+      setSelectedEnvironment(null);
+      setSelectedFilial(null);
+      clearSessionContext();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, [queryClient]);
+
+  // Profile nulo sem token (sessão caiu no getProfile) → encerra flag de sessão.
+  useEffect(() => {
+    if (sessionActive && !profileLoading && !user && !apiService.getToken()) {
+      setSessionActive(false);
+      clearSessionContext();
+    }
+  }, [sessionActive, profileLoading, user]);
+
   const login = async (username: string, password: string): Promise<User | null> => {
     try {
       const authenticatedUser = await loginMutation.mutateAsync({ username, password });
@@ -77,7 +99,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    void desvincularPushDoUsuario().finally(encerrarSessao);
+    void (async () => {
+      try {
+        await desvincularPushDoUsuario();
+      } catch {
+        // push opcional
+      }
+      await apiService.logout();
+      encerrarSessao();
+    })();
   };
 
   // A inscrição do navegador continua; no próximo login ela é vinculada ao novo usuário.
@@ -91,6 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const encerrarSessao = () => {
+    // Token já limpo em apiService.logout(); garante estado mesmo se só clearToken rodou.
     apiService.clearToken();
     setSessionActive(false);
     queryClient.setQueryData(AUTH_PROFILE_QUERY_KEY, null);

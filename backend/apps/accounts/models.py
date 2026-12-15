@@ -1,5 +1,9 @@
+import uuid
+
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class Role(models.Model):
@@ -72,6 +76,15 @@ class CustomUser(AbstractUser):
     # Admin solicita; usuário deve trocar a senha no próximo acesso.
     must_change_password = models.BooleanField(default=False)
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=['cpf'],
+                condition=models.Q(cpf__gt=''),
+                name='accounts_user_cpf_unique',
+            ),
+        ]
+
     def __str__(self):
         return self.username
 
@@ -110,3 +123,33 @@ class CustomUser(AbstractUser):
             return True
         from apps.accounts.permissions import resolve_filial_name
         return resolve_filial_name(filial, lista) is not None
+
+
+class AuthSession(models.Model):
+    """Sessão de acesso do ERP (web/app). O JWT carrega o `jti` = id desta linha."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='auth_sessions',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'revoked_at']),
+            models.Index(fields=['expires_at']),
+        ]
+
+    def __str__(self):
+        return f'{self.user_id}:{self.id}'
+
+    @property
+    def is_active(self) -> bool:
+        if self.revoked_at is not None:
+            return False
+        return self.expires_at > timezone.now()

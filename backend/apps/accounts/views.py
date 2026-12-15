@@ -16,6 +16,7 @@ from .google_gmail_service import GMAIL_SEND_SCOPE
 from .google_oauth import build_google_auth_url, exchange_code_for_link, google_oauth_configured
 from .models import Role
 from .pagination import UserPagination
+from .session_service import issue_access_token, revoke_all_sessions
 from apps.audit.services import record_audit
 
 from .serializers import (
@@ -92,21 +93,8 @@ def _apply_google_link(user, userinfo: dict, token_data: dict | None = None) -> 
 
 
 def generate_jwt_token(user):
-    payload = {
-        'user_id': user.id,
-        'username': user.username,
-        'name': user.name,
-        'role_id': user.role_id,
-        'exp': datetime.datetime.utcnow() + datetime.timedelta(
-            minutes=settings.JWT_SETTINGS.get('ACCESS_TOKEN_LIFETIME_MINUTES', 60)
-        )
-    }
-    token = jwt.encode(
-        payload, 
-        settings.SECRET_KEY, 
-        algorithm=settings.JWT_SETTINGS.get('ALGORITHM', 'HS256')
-    )
-    return token
+    """Emite JWT com AuthSession. Web e app podem ter sessões simultâneas."""
+    return issue_access_token(user)
 
 
 class LoginAPIView(APIView):
@@ -159,6 +147,20 @@ class LoginAPIView(APIView):
             "token": token,
             "user": user_data
         }, status=status.HTTP_200_OK)
+
+
+class LogoutAPIView(APIView):
+    """Encerra todas as sessões ativas do usuário (web e app)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        revoke_all_sessions(request.user)
+        try:
+            record_audit(request.user, 'logout', 'Sessão encerrada em todos os dispositivos.')
+        except Exception:
+            pass
+        return Response({'detail': 'Sessão encerrada.'}, status=status.HTTP_200_OK)
 
 
 class UserProfileAPIView(APIView):
@@ -462,9 +464,14 @@ class ChangePasswordAPIView(APIView):
         user.set_password(new_password)
         user.must_change_password = False
         user.save(update_fields=['password', 'must_change_password'])
+        # Senha nova: encerra web/app antigos e emite sessão só para este cliente.
+        revoke_all_sessions(user)
+        new_token = issue_access_token(user)
         record_audit(
             user,
             'usuario.senha.alterada',
             f'Senha alterada por {user.username}.',
         )
-        return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
+        data = UserSerializer(user).data
+        data['token'] = new_token
+        return Response(data, status=status.HTTP_200_OK)

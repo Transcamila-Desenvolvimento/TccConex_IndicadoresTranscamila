@@ -15,7 +15,9 @@ View: `LoginAPIView`. Corpo em `LoginSerializer`: `username` e `password`, ambos
 | `status` diferente de `ativo` | 403, `detail`: `Este usuário foi desativado pela administração.` |
 | Sucesso | 200, `token` e `user` |
 
-O token é JWT HS256. O payload leva `user_id`, `username`, `name`, `role_id` e `exp`. A duração vem de `ACCESS_TOKEN_LIFETIME_MINUTES` (padrão no settings: 10080). A chave de assinatura é `DJANGO_SECRET_KEY`. Não há refresh token neste método.
+O token é JWT HS256. O payload leva `user_id`, `username`, `name`, `role_id`, `jti` (id da `AuthSession`) e `exp`. A duração vem de `ACCESS_TOKEN_LIFETIME_MINUTES` (padrão no settings: 10080). A chave de assinatura é `DJANGO_SECRET_KEY`. Não há refresh token neste método.
+
+No login o backend cria uma linha em `AuthSession` (claim `jti`). Web e app podem ter sessões ativas ao mesmo tempo; um login novo **não** derruba o outro cliente.
 
 `user` sai de `UserSerializer`: `id`, `username`, `name`, `cargo`, `telefone`, `cpf`, `roleId`, `status`, `environments`, `filiais`, `indicadores`, `indicadorFiliais`, `funcoes`, `funcaoFiliais`, `abas`, `abaFiliais`, `lastLogin`, `googleEmail`, `googleLinkedAt`, `googlePicture`, `mustChangePassword`, e ainda `sgqAuditoriasLiberadas` e `sgqSipocLiberado` acrescentados na representação.
 
@@ -24,6 +26,10 @@ Exemplo do corpo, sem valores reais:
 ```json
 { "username": "operador", "password": "senha" }
 ```
+
+## POST `/api/auth/logout/`
+
+View: `LogoutAPIView`. Exige autenticação. Revoga **todas** as sessões ativas do usuário (`AuthSession.revoked_at`). O próximo request com qualquer token antigo desse usuário recebe falha de autenticação (web e app caem juntos). Resposta 200 com `detail`: `Sessão encerrada.`
 
 ## Perfil e senha
 
