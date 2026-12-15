@@ -12,6 +12,7 @@ Só entram regras lidas no código. Política da empresa que não está no repos
 ## Sessão
 
 - Ambiente e filial da requisição vêm dos headers `X-Prothon-Environment` e `X-Prothon-Filial`.
+- O JWT do ERP exige `AuthSession` ativa (`jti`). Web e app podem ter sessões simultâneas. `POST /api/auth/logout/` e a troca de senha revogam todas as sessões do usuário (web e app caem juntos).
 - SGQ e Frota exigem filial. SGQ e Frota só listam Ibiporã (Matriz) e Rondonópolis em `MODULE_BRANCHES`.
 - No App Service (`WEBSITE_SITE_NAME` definido), auditorias e SIPOC do SGQ não entram em "todas as rotinas", a menos que `SGQ_AUDITORIAS_LIBERADAS` ou `SGQ_SIPOC_LIBERADO` sejam `True`.
 

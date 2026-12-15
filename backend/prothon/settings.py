@@ -187,6 +187,13 @@ if _cors_origins_env:
 else:
     CORS_ALLOW_ALL_ORIGINS = True
 
+# Headers usados pelo frontend/app mobile (sessão de ambiente/filial).
+from corsheaders.defaults import default_headers
+CORS_ALLOW_HEADERS = list(default_headers) + [
+    'x-prothon-environment',
+    'x-prothon-filial',
+]
+
 # Necessário para o Django aceitar POSTs (ex.: /admin/) atrás de um domínio HTTPS do App Service.
 _csrf_trusted_env = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_trusted_env.split(',') if o.strip()]

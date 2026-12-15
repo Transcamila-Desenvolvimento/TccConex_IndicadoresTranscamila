@@ -95,6 +95,34 @@ const api = axios.create();
 
 const TOKEN_KEY = 'prothon_token';
 
+/** Disparado quando o JWT/sessão do servidor deixa de valer (logout noutro cliente, etc.). */
+export const SESSION_EXPIRED_EVENT = 'tccconex:session-expired';
+
+function isAuthSessionFailure(status: number, detail: unknown): boolean {
+  if (status === 401) return true;
+  if (status !== 403) return false;
+  const text = typeof detail === 'string' ? detail.toLowerCase() : '';
+  if (!text) return false;
+  return (
+    text.includes('sessão encerrada') ||
+    text.includes('sessao encerrada') ||
+    text.includes('sessão inválida') ||
+    text.includes('sessao invalida') ||
+    text.includes('sessão expirada') ||
+    text.includes('sessao expirada') ||
+    text.includes('token expirado') ||
+    text.includes('token inválido') ||
+    text.includes('token invalido') ||
+    text.includes('credenciais de autenticação') ||
+    text.includes('authentication credentials') ||
+    text.includes('not authenticated') ||
+    text.includes('usuário não encontrado') ||
+    text.includes('usuario nao encontrado') ||
+    text.includes('está inativo') ||
+    text.includes('esta inativo')
+  );
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -111,6 +139,25 @@ api.interceptors.request.use((config) => {
 
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error)) {
+      const status = error.response?.status ?? 0;
+      const detail = error.response?.data?.detail;
+      const url = `${error.config?.url ?? ''}`;
+      const skipping =
+        url.includes('/api/auth/login/') ||
+        url.includes('/api/auth/logout/');
+      if (!skipping && localStorage.getItem(TOKEN_KEY) && isAuthSessionFailure(status, detail)) {
+        localStorage.removeItem(TOKEN_KEY);
+        window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      }
+    }
+    return Promise.reject(error);
+  },
+);
 
 // Normalize backend user: int id → string, already has lastLogin from serializer
 function normalizeUser(raw: any): User {
@@ -1315,6 +1362,19 @@ export const apiService = {
   setToken: (token: string): void => localStorage.setItem(TOKEN_KEY, token),
   clearToken: (): void => localStorage.removeItem(TOKEN_KEY),
 
+  /** Revoga a sessão no servidor (web e app) e limpa o token local. */
+  async logout(): Promise<void> {
+    try {
+      if (apiService.getToken()) {
+        await api.post('/api/auth/logout/');
+      }
+    } catch {
+      // Sem rede ou sessão já inválida: segue com limpeza local.
+    } finally {
+      apiService.clearToken();
+    }
+  },
+
   async pollCeleryTask<T>(taskId: string, maxAttempts = 180, intervalMs = 1000): Promise<T> {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const { data } = await api.get(`/api/financeiro/tasks/${taskId}/`);
@@ -1405,6 +1465,9 @@ export const apiService = {
     confirmPassword: string;
   }): Promise<User> {
     const { data } = await api.post('/api/auth/profile/change-password/', payload);
+    if (typeof data?.token === 'string' && data.token) {
+      apiService.setToken(data.token);
+    }
     return normalizeUser(data);
   },
 

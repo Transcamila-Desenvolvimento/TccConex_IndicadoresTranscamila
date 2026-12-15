@@ -40,7 +40,21 @@ Tabela de `Role`: `accounts_role`. PK de `Role` é `id` (`CharField`, tamanho 10
 | `google_picture_url` | URLField | blank |
 | `must_change_password` | BooleanField | padrão falso |
 
+`UniqueConstraint` `accounts_user_cpf_unique` em `cpf` quando não vazio.
+
 Não há `ForeignKey` de `CustomUser` para `Role`. O papel é o texto `role_id`.
+
+`AuthSession` (`accounts_authsession`): sessão JWT do ERP (web/app). PK UUID (`jti` no token).
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `id` | UUIDField | PK; vai no claim `jti` |
+| `user` | ForeignKey | `CASCADE` para `CustomUser` |
+| `created_at` | DateTimeField | auto |
+| `expires_at` | DateTimeField | alinhado ao `exp` do JWT |
+| `revoked_at` | DateTimeField | null enquanto ativa |
+
+Logout e troca de senha revogam todas as sessões ativas do usuário (`revoked_at` preenchido). Novo login cria outra sessão e não derruba as existentes.
 
 ## financeiro
 

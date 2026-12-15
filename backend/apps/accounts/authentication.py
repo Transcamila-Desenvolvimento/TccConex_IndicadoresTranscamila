@@ -4,6 +4,8 @@ from django.contrib.auth import get_user_model
 from rest_framework import authentication
 from rest_framework.exceptions import AuthenticationFailed
 
+from .session_service import assert_session_active
+
 User = get_user_model()
 
 
@@ -20,9 +22,9 @@ class JWTAuthentication(authentication.BaseAuthentication):
         token = parts[1]
         try:
             payload = jwt.decode(
-                token, 
-                settings.SECRET_KEY, 
-                algorithms=[settings.JWT_SETTINGS.get('ALGORITHM', 'HS256')]
+                token,
+                settings.SECRET_KEY,
+                algorithms=[settings.JWT_SETTINGS.get('ALGORITHM', 'HS256')],
             )
         except jwt.ExpiredSignatureError:
             raise AuthenticationFailed('Token expirado. Por favor, faça login novamente.')
@@ -35,6 +37,9 @@ class JWTAuthentication(authentication.BaseAuthentication):
         user_id = payload.get('user_id')
         if not user_id:
             raise AuthenticationFailed('Token não contém identificador do usuário.')
+
+        # Sessão no banco: logout / troca de senha revogam; login novo não derruba outras.
+        assert_session_active(payload.get('jti'))
 
         try:
             user = User.objects.get(id=user_id)

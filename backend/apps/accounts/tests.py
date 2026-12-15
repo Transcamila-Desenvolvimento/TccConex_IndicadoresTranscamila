@@ -78,6 +78,71 @@ class AuthAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['username'], 'admin_test')
 
+    def test_logout_revokes_all_sessions(self):
+        web = self.client.post('/api/auth/login/', {
+            'username': 'admin_test',
+            'password': 'admin123',
+        })
+        app = self.client.post('/api/auth/login/', {
+            'username': 'admin_test',
+            'password': 'admin123',
+        })
+        self.assertEqual(web.status_code, 200)
+        self.assertEqual(app.status_code, 200)
+        web_token = web.data['token']
+        app_token = app.data['token']
+        self.assertNotEqual(web_token, app_token)
+
+        # Enquanto ninguém sai, web e app convivem.
+        self.assertEqual(
+            self.client.get('/api/auth/profile/', HTTP_AUTHORIZATION=f'Bearer {web_token}').status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get('/api/auth/profile/', HTTP_AUTHORIZATION=f'Bearer {app_token}').status_code,
+            200,
+        )
+
+        logout = self.client.post(
+            '/api/auth/logout/',
+            HTTP_AUTHORIZATION=f'Bearer {web_token}',
+        )
+        self.assertEqual(logout.status_code, 200)
+
+        # Sair em um cliente derruba todos.
+        self.assertIn(
+            self.client.get('/api/auth/profile/', HTTP_AUTHORIZATION=f'Bearer {web_token}').status_code,
+            (401, 403),
+        )
+        self.assertIn(
+            self.client.get('/api/auth/profile/', HTTP_AUTHORIZATION=f'Bearer {app_token}').status_code,
+            (401, 403),
+        )
+
+    def test_concurrent_logins_keep_both_sessions(self):
+        first = self.client.post('/api/auth/login/', {
+            'username': 'admin_test',
+            'password': 'admin123',
+        })
+        second = self.client.post('/api/auth/login/', {
+            'username': 'admin_test',
+            'password': 'admin123',
+        })
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        old_token = first.data['token']
+        new_token = second.data['token']
+        self.assertNotEqual(old_token, new_token)
+
+        self.assertEqual(
+            self.client.get('/api/auth/profile/', HTTP_AUTHORIZATION=f'Bearer {old_token}').status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get('/api/auth/profile/', HTTP_AUTHORIZATION=f'Bearer {new_token}').status_code,
+            200,
+        )
+
     def test_non_admin_cannot_manage_users(self):
         response = self.client.get('/api/auth/users/', **auth_headers(self.operator, 'Administração'))
         self.assertEqual(response.status_code, 403)

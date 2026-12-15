@@ -10,7 +10,7 @@ A interface é React. Os dados passam pela API Django do projeto `prothon`. Em p
 
 ## Como uma pessoa entra
 
-1. Em `/login`, envia `username` e `password`. A API devolve um token JWT e os dados do usuário.
+1. Em `/login`, envia `username` e `password`. A API cria uma `AuthSession`, devolve um token JWT (com `jti`) e os dados do usuário. Web e app podem ficar logados juntos. Sair chama `POST /api/auth/logout/` e invalida **todas** as sessões desse usuário no servidor.
 2. Conta com `status` diferente de `ativo` não entra. Se `mustChangePassword` estiver ligado, a próxima tela é `/change-password`.
 3. Em `/select-environment` a pessoa escolhe o ambiente. SGQ e Frota também pedem filial. Os outros ambientes da lista atual abrem sem filial na sessão.
 4. O menu mostra as rotinas liberadas para aquele usuário. Lista vazia de abas no módulo significa todas as abas daquele ambiente. A home do ambiente permanece visível. Administrador (`role_id` `1`) vê o catálogo do módulo.
