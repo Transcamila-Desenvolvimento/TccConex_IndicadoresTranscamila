@@ -22,30 +22,10 @@ const estoqueStatus = (qtdAtual: number, qtdMinima: number) => {
   return 'Normal';
 };
 
-const StatusEstoqueIcone: React.FC<{ status: 'Normal' | 'Baixo' | 'Esgotado' }> = ({ status }) => {
-  const tom = status === 'Esgotado' ? 'esgotado' : status === 'Baixo' ? 'baixo' : 'normal';
-  return (
-    <span className={`epi-erp-status-icon is-${tom}`} aria-hidden="true">
-      {status === 'Normal' && (
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
-          <path d="m10.97 4.97-.02.022-3.473 4.425-2.093-2.094a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05" />
-        </svg>
-      )}
-      {status === 'Baixo' && (
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
-          <path d="M7.002 11a1 1 0 1 1 2 0 1 1 0 0 1-2 0M7.1 4.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0z" />
-        </svg>
-      )}
-      {status === 'Esgotado' && (
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
-          <path d="M11.354 4.646a.5.5 0 0 0-.708 0l-6 6a.5.5 0 0 0 .708.708l6-6a.5.5 0 0 0 0-.708" />
-        </svg>
-      )}
-    </span>
-  );
+const STATUS_BADGE: Record<'Normal' | 'Baixo' | 'Esgotado', string> = {
+  Normal: 'is-aprovada',
+  Baixo: 'is-revisao-pendente',
+  Esgotado: 'is-recusada',
 };
 
 function usePaginacao<T>(items: T[]) {
@@ -228,21 +208,64 @@ const ComprasControleEstoque: React.FC = () => {
   const abrirSaidaSelecionados = () => openSaidaModal(selecionados);
   const abrirCompraSelecionados = () => openEntradaModal(selecionados);
 
-  const inicioEstoque = filteredItems.length === 0 ? 0 : (paginacaoEstoque.page - 1) * paginacaoEstoque.pageSize + 1;
-  const fimEstoque = Math.min(paginacaoEstoque.page * paginacaoEstoque.pageSize, filteredItems.length);
-  const inicioEntradas = entradas.length === 0 ? 0 : (paginacaoEntradas.page - 1) * paginacaoEntradas.pageSize + 1;
-  const fimEntradas = Math.min(paginacaoEntradas.page * paginacaoEntradas.pageSize, entradas.length);
-  const inicioSaidas = saidas.length === 0 ? 0 : (paginacaoSaidas.page - 1) * paginacaoSaidas.pageSize + 1;
-  const fimSaidas = Math.min(paginacaoSaidas.page * paginacaoSaidas.pageSize, saidas.length);
+  const registrosAtivos = activeView === 'estoque'
+    ? filteredItems.length
+    : activeView === 'entradas'
+      ? entradas.length
+      : saidas.length;
 
   return (
-    <div className="epi-erp epi-erp--lista">
-      <h1 className="epi-erp-titulo">
-        <span className="epi-erp-titulo-marca" aria-hidden="true" />
-        Controle papelaria
-      </h1>
+    <div className="fat-list-compact" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '0 4px 4px' }}>
+      <header className="view-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexShrink: 0 }}>
+        <h1 className="epi-erp-titulo" style={{ margin: 0 }}>
+          <span className="epi-erp-titulo-marca" aria-hidden="true" />
+          Controle papelaria
+        </h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="reports-dropdown-wrapper" ref={actionsMenuRef}>
+            <button
+              type="button"
+              className="reports-action-btn secondary"
+              onClick={() => setIsActionsOpen((v) => !v)}
+            >
+              <span>Outras ações{selecionados.length > 0 ? ` (${selecionados.length})` : ''}</span>
+              <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <div className={`reports-dropdown-menu reports-dropdown-menu--wide ${isActionsOpen ? 'show' : ''}`}>
+              <span className="reports-dropdown-item" onClick={() => openAction(setIsItemsManagerOpen)}>
+                <span className="reports-dropdown-item-left">
+                  <i className="bi bi-sliders" />
+                  Gerenciar itens
+                </span>
+              </span>
+              <span className="reports-dropdown-item" onClick={handleExportLowStockPdf}>
+                <span className="reports-dropdown-item-left">
+                  <i className="bi bi-file-earmark-pdf" />
+                  Estoque baixo/esgotado
+                </span>
+              </span>
+            </div>
+          </div>
+          <button type="button" onClick={abrirSaidaSelecionados} className="reports-action-btn secondary">
+            Protocolo de saída
+          </button>
+          <button
+            type="button"
+            onClick={abrirCompraSelecionados}
+            className="reports-action-btn primary"
+            style={{ backgroundColor: '#118CC4', borderColor: '#118CC4', display: 'flex', alignItems: 'center', gap: 8, height: 38 }}
+          >
+            <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Registrar compra</span>
+          </button>
+        </div>
+      </header>
 
-      <div className="reports-tabs-bar">
+      <div className="reports-tabs-bar" style={{ flexShrink: 0 }}>
         <button
           type="button"
           onClick={() => setActiveView('estoque')}
@@ -266,164 +289,113 @@ const ComprasControleEstoque: React.FC = () => {
         </button>
       </div>
 
-      {activeView === 'estoque' ? (
-        <div className="reports-filters-bar">
-          <div className="reports-filter-left">
-            <div className="reports-filter-icon-label">
-              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
-              </svg>
-              <span>Filtrar</span>
-            </div>
-            <div className="reports-search-wrapper">
-              <svg className="search-icon" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.637 10.637z" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Buscar item..."
-                value={searchTerm}
-                onChange={(e) => { setSearchTerm(e.target.value); paginacaoEstoque.setPage(1); }}
-              />
-            </div>
-            <div className="reports-select-wrapper">
-              <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'Todos' | 'Normal' | 'Baixo' | 'Esgotado'); paginacaoEstoque.setPage(1); }}>
-                <option value="Todos">Status: Todos</option>
-                <option value="Normal">Normal</option>
-                <option value="Baixo">Baixo</option>
-                <option value="Esgotado">Esgotado</option>
-              </select>
-            </div>
-            <button
-              type="button"
-              className="reports-action-btn secondary"
-              onClick={() => {
-                setSearchTerm('');
-                setStatusFilter('Todos');
-                paginacaoEstoque.setPage(1);
-              }}
-            >
-              Limpar Filtros
-            </button>
-          </div>
-          <div className="reports-filter-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span className="reports-records-count"><strong>{filteredItems.length}</strong> Registros</span>
-            <button type="button" onClick={abrirSaidaSelecionados} className="reports-action-btn secondary">
-              Protocolo de Saída
-            </button>
-            <button type="button" onClick={abrirCompraSelecionados} className="reports-action-btn primary">
-              Registrar Compra
-            </button>
-            <div className="reports-dropdown-wrapper" ref={actionsMenuRef}>
+      <div className="reports-filters-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16, flexShrink: 0 }}>
+        <div className="reports-filter-left" style={{ display: 'flex', gap: 10, flex: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+          {activeView === 'estoque' && (
+            <>
+              <div className="reports-search-wrapper" style={{ minWidth: 240 }}>
+                <svg className="search-icon" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.637 10.637z" />
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Buscar item..."
+                  value={searchTerm}
+                  onChange={(e) => { setSearchTerm(e.target.value); paginacaoEstoque.setPage(1); }}
+                />
+              </div>
+              <div className="reports-select-wrapper" style={{ minWidth: 160 }}>
+                <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'Todos' | 'Normal' | 'Baixo' | 'Esgotado'); paginacaoEstoque.setPage(1); }}>
+                  <option value="Todos">Status: Todos</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Baixo">Baixo</option>
+                  <option value="Esgotado">Esgotado</option>
+                </select>
+              </div>
               <button
                 type="button"
                 className="reports-action-btn secondary"
-                onClick={() => setIsActionsOpen((v) => !v)}
+                onClick={() => {
+                  setSearchTerm('');
+                  setStatusFilter('Todos');
+                  paginacaoEstoque.setPage(1);
+                }}
               >
-                <span>Ações{selecionados.length > 0 ? ` (${selecionados.length})` : ''}</span>
-                <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
+                Limpar filtros
               </button>
-              <div className={`reports-dropdown-menu reports-dropdown-menu--wide ${isActionsOpen ? 'show' : ''}`}>
-                <span className="reports-dropdown-item" onClick={() => openAction(setIsItemsManagerOpen)}>Gerenciar itens</span>
-                <span className="reports-dropdown-item" onClick={handleExportLowStockPdf}>Estoque baixo/esgotado</span>
-              </div>
-            </div>
-          </div>
+            </>
+          )}
         </div>
-      ) : (
-        <div className="reports-filters-bar">
-          <div className="reports-filter-left">
-            <div className="reports-filter-icon-label">
-              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
-              </svg>
-              <span>Filtrar</span>
-            </div>
-          </div>
-          <div className="reports-filter-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span className="reports-records-count">
-              <strong>{activeView === 'entradas' ? entradas.length : saidas.length}</strong> Registros
-            </span>
-            {activeView === 'entradas' ? (
-              <button type="button" onClick={() => openEntradaModal([])} className="reports-action-btn primary">
-                Registrar Compra
-              </button>
-            ) : (
-              <button type="button" onClick={() => openSaidaModal([])} className="reports-action-btn primary">
-                Protocolo de Saída
-              </button>
-            )}
-          </div>
+        <div className="reports-filter-right">
+          <span className="reports-records-count">
+            <strong>{registrosAtivos}</strong> Registros
+          </span>
         </div>
-      )}
+      </div>
 
       {activeView === 'estoque' && (
         <QueryDataPanel
           query={itensQuery}
-          variant="page"
+          refreshVariant="overlay"
           loadingMessage="Carregando itens do estoque..."
           refreshingMessage="Atualizando estoque..."
           errorMessage="Não foi possível carregar o estoque. Tente novamente."
         >
-          <div className="epi-erp-resultados">
-            Resultados: {filteredItems.length === 0 ? '0' : `${inicioEstoque} a ${fimEstoque}`} de {filteredItems.length}.
-          </div>
-          <div className="epi-erp-grade-wrap">
-            <table className="epi-erp-grade">
-              <thead>
-                <tr>
-                  <th style={{ width: '40px' }}>
-                    <input
-                      className="epi-erp-check"
-                      type="checkbox"
-                      aria-label="Selecionar todos os itens visíveis"
-                      checked={todosMarcados}
-                      ref={(elemento) => { if (elemento) elemento.indeterminate = algumMarcado && !todosMarcados; }}
-                      onChange={alternarTodos}
-                    />
-                  </th>
-                  <th>Item</th>
-                  <th>Qtd Atual</th>
-                  <th>Qtd Mínima</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {canShowEmptyItens && filteredItems.length === 0 ? (
+          <div className="erp-card reports-table-card comercial-propostas-card" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div className="table-container" style={{ flex: 1, overflowY: 'auto' }}>
+              <table className="erp-table reports-table comercial-browse-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="epi-erp-vazio">Nenhum item localizado no estoque.</td>
+                    <th className="checkbox-cell" style={{ width: 44 }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Selecionar todos os itens visíveis"
+                        checked={todosMarcados}
+                        ref={(elemento) => { if (elemento) elemento.indeterminate = algumMarcado && !todosMarcados; }}
+                        onChange={alternarTodos}
+                        style={{ borderRadius: 4 }}
+                      />
+                    </th>
+                    <th>Item</th>
+                    <th>Qtd atual</th>
+                    <th>Qtd mínima</th>
+                    <th>Status</th>
                   </tr>
-                ) : (
-                  paginacaoEstoque.paged.map((item) => {
-                    const statusLabel = estoqueStatus(item.qtdAtual, item.qtdMinima);
-                    return (
-                      <tr key={item.id}>
-                        <td>
-                          <input
-                            className="epi-erp-check"
-                            type="checkbox"
-                            aria-label={`Selecionar ${item.nome}`}
-                            checked={selecionados.includes(item.id)}
-                            onChange={() => alternarSelecao(item.id)}
-                          />
-                        </td>
-                        <td className="epi-item-nome">{item.nome}</td>
-                        <td className="epi-num">{item.qtdAtual} {item.unidade}</td>
-                        <td className="epi-num">{item.qtdMinima} {item.unidade}</td>
-                        <td>
-                          <span className="epi-erp-tag">
-                            <StatusEstoqueIcone status={statusLabel} />
-                            {statusLabel}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {canShowEmptyItens && filteredItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="comercial-browse-empty">Não há registros a serem exibidos.</td>
+                    </tr>
+                  ) : (
+                    paginacaoEstoque.paged.map((item) => {
+                      const statusLabel = estoqueStatus(item.qtdAtual, item.qtdMinima);
+                      return (
+                        <tr key={item.id}>
+                          <td className="checkbox-cell">
+                            <input
+                              type="checkbox"
+                              aria-label={`Selecionar ${item.nome}`}
+                              checked={selecionados.includes(item.id)}
+                              onChange={() => alternarSelecao(item.id)}
+                              style={{ borderRadius: 4 }}
+                            />
+                          </td>
+                          <td><strong>{item.nome}</strong></td>
+                          <td>{item.qtdAtual} {item.unidade}</td>
+                          <td>{item.qtdMinima} {item.unidade}</td>
+                          <td>
+                            <span className={`proposta-status-badge ${STATUS_BADGE[statusLabel]}`}>
+                              {statusLabel}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
           <BarraPaginacao id="estoque-saldo-page-size" paginacao={paginacaoEstoque} />
         </QueryDataPanel>
@@ -432,45 +404,44 @@ const ComprasControleEstoque: React.FC = () => {
       {activeView === 'entradas' && (
         <QueryDataPanel
           query={entradasQuery}
-          variant="page"
+          refreshVariant="overlay"
           loadingMessage="Carregando compras..."
           refreshingMessage="Atualizando compras..."
           errorMessage="Não foi possível carregar as compras. Tente novamente."
         >
-          <div className="epi-erp-resultados">
-            Resultados: {entradas.length === 0 ? '0' : `${inicioEntradas} a ${fimEntradas}`} de {entradas.length}.
-          </div>
-          <div className="epi-erp-grade-wrap">
-            <table className="epi-erp-grade">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Data da Compra</th>
-                  <th>Quantidade</th>
-                  <th>Valor Unitário</th>
-                  <th>Fornecedor</th>
-                </tr>
-              </thead>
-              <tbody>
-                {canShowEmptyEntradas && entradas.length === 0 ? (
+          <div className="erp-card reports-table-card comercial-propostas-card" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div className="table-container" style={{ flex: 1, overflowY: 'auto' }}>
+              <table className="erp-table reports-table comercial-browse-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="epi-erp-vazio">Nenhuma compra registrada.</td>
+                    <th>Item</th>
+                    <th>Data da compra</th>
+                    <th>Quantidade</th>
+                    <th>Valor unitário</th>
+                    <th>Fornecedor</th>
                   </tr>
-                ) : (
-                  paginacaoEntradas.paged.map((ent) => (
-                    <tr key={ent.id}>
-                      <td className="epi-item-nome">{ent.itemNome}</td>
-                      <td>{new Date(`${ent.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
-                      <td className="epi-num">{ent.quantidade}</td>
-                      <td className="epi-num">
-                        {ent.valorUnitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                      </td>
-                      <td>{ent.fornecedorNome}</td>
+                </thead>
+                <tbody>
+                  {canShowEmptyEntradas && entradas.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="comercial-browse-empty">Não há registros a serem exibidos.</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    paginacaoEntradas.paged.map((ent) => (
+                      <tr key={ent.id}>
+                        <td><strong>{ent.itemNome}</strong></td>
+                        <td>{new Date(`${ent.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
+                        <td>{ent.quantidade}</td>
+                        <td>
+                          {ent.valorUnitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </td>
+                        <td>{ent.fornecedorNome}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
           <BarraPaginacao id="estoque-entradas-page-size" paginacao={paginacaoEntradas} />
         </QueryDataPanel>
@@ -479,43 +450,42 @@ const ComprasControleEstoque: React.FC = () => {
       {activeView === 'saidas' && (
         <QueryDataPanel
           query={saidasQuery}
-          variant="page"
+          refreshVariant="overlay"
           loadingMessage="Carregando protocolo de saída..."
           refreshingMessage="Atualizando protocolo de saída..."
           errorMessage="Não foi possível carregar o protocolo de saída. Tente novamente."
         >
-          <div className="epi-erp-resultados">
-            Resultados: {saidas.length === 0 ? '0' : `${inicioSaidas} a ${fimSaidas}`} de {saidas.length}.
-          </div>
-          <div className="epi-erp-grade-wrap">
-            <table className="epi-erp-grade">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Data</th>
-                  <th>Quantidade</th>
-                  <th>Setor</th>
-                  <th>Colaborador</th>
-                </tr>
-              </thead>
-              <tbody>
-                {canShowEmptySaidas && saidas.length === 0 ? (
+          <div className="erp-card reports-table-card comercial-propostas-card" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div className="table-container" style={{ flex: 1, overflowY: 'auto' }}>
+              <table className="erp-table reports-table comercial-browse-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="epi-erp-vazio">Nenhuma saída registrada no protocolo.</td>
+                    <th>Item</th>
+                    <th>Data</th>
+                    <th>Quantidade</th>
+                    <th>Setor</th>
+                    <th>Colaborador</th>
                   </tr>
-                ) : (
-                  paginacaoSaidas.paged.map((sai) => (
-                    <tr key={sai.id}>
-                      <td className="epi-item-nome">{sai.itemNome}</td>
-                      <td>{new Date(`${sai.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
-                      <td className="epi-num">{sai.quantidade}</td>
-                      <td>{sai.setorNome}</td>
-                      <td>{sai.colaboradorNome}</td>
+                </thead>
+                <tbody>
+                  {canShowEmptySaidas && saidas.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="comercial-browse-empty">Não há registros a serem exibidos.</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    paginacaoSaidas.paged.map((sai) => (
+                      <tr key={sai.id}>
+                        <td><strong>{sai.itemNome}</strong></td>
+                        <td>{new Date(`${sai.data}T00:00:00`).toLocaleDateString('pt-BR')}</td>
+                        <td>{sai.quantidade}</td>
+                        <td>{sai.setorNome}</td>
+                        <td>{sai.colaboradorNome}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
           <BarraPaginacao id="estoque-saidas-page-size" paginacao={paginacaoSaidas} />
         </QueryDataPanel>
