@@ -1030,7 +1030,7 @@ class QuadroFuncionariosTests(TestCase):
             '/api/rh/quadro/',
             {
                 'nomeCompleto': 'Ana Lima',
-                'cpf': '111.222.333-44',
+                'cpf': '529.982.247-25',
                 'filial': 'Ibiporã (Matriz)',
                 'cargo': 'Analista',
                 'situacao': 'Ativo',
@@ -1042,9 +1042,9 @@ class QuadroFuncionariosTests(TestCase):
         )
         self.assertEqual(criado.status_code, 201, criado.data)
         self.assertEqual(criado.data['nomeCompleto'], 'Ana Lima')
-        self.assertEqual(criado.data['cpf'], '11122233344')
+        self.assertEqual(criado.data['cpf'], '52998224725')
         self.assertTrue(criado.data['ativo'])
-        self.assertEqual(Colaborador.objects.filter(cpf='11122233344', ativo=True).count(), 1)
+        self.assertEqual(Colaborador.objects.filter(cpf='52998224725', ativo=True).count(), 1)
 
         lista = self.client.get('/api/rh/quadro/?search=Ana', **headers)
         self.assertEqual(lista.data['count'], 1)
@@ -1054,7 +1054,7 @@ class QuadroFuncionariosTests(TestCase):
             f'/api/rh/quadro/{funcionario_id}/',
             {
                 'nomeCompleto': 'Ana Lima Souza',
-                'cpf': '111.222.333-44',
+                'cpf': '529.982.247-25',
                 'filial': 'Paranaguá',
                 'cargo': 'Coordenadora',
                 'situacao': 'Ativo',
@@ -1121,7 +1121,7 @@ class QuadroFuncionariosTests(TestCase):
             '/api/rh/quadro/',
             {
                 'nomeCompleto': 'Carlos Porto',
-                'cpf': '222.333.444-55',
+                'cpf': '390.533.447-05',
                 'filial': 'Porto Alegre',
                 'cargo': 'Assistente',
                 'situacao': 'Ativo',
@@ -1133,11 +1133,27 @@ class QuadroFuncionariosTests(TestCase):
         )
         self.assertEqual(porto.status_code, 201, porto.data)
 
+        cpf_invalido = self.client.post(
+            '/api/rh/quadro/',
+            {
+                'nomeCompleto': 'CPF Ruim',
+                'cpf': '111.222.333-44',
+                'filial': 'Ibiporã (Matriz)',
+                'cargo': '',
+                'dataAdmissao': None,
+                'dataDemissao': None,
+            },
+            format='json',
+            **headers,
+        )
+        self.assertEqual(cpf_invalido.status_code, 400)
+        self.assertIn('cpf', cpf_invalido.data)
+
         invalida = self.client.post(
             '/api/rh/quadro/',
             {
                 'nomeCompleto': 'Fora da lista',
-                'cpf': '333.444.555-66',
+                'cpf': '111.444.777-35',
                 'filial': 'Curitiba',
                 'cargo': '',
                 'situacao': '',
@@ -1168,7 +1184,7 @@ class QuadroFuncionariosTests(TestCase):
             '/api/rh/quadro/',
             {
                 'nomeCompleto': 'Ativo Sem Data',
-                'cpf': '444.555.666-77',
+                'cpf': '141.684.779-08',
                 'filial': 'Ibiporã (Matriz)',
                 'cargo': 'Analista',
                 'dataAdmissao': None,
@@ -1183,7 +1199,7 @@ class QuadroFuncionariosTests(TestCase):
             '/api/rh/quadro/',
             {
                 'nomeCompleto': 'Inativo Com Admissão',
-                'cpf': '555.666.777-88',
+                'cpf': '481.014.949-87',
                 'filial': 'Ibiporã (Matriz)',
                 'cargo': 'Analista',
                 'dataAdmissao': '2020-01-01',

@@ -22,10 +22,38 @@ function opcoesFilialCadastro(filiaisApi: string[] | undefined, atual?: string) 
   return Array.from(uniao).sort((a, b) => a.localeCompare(b, 'pt'));
 }
 
+function digitosCpf(value?: string) {
+  return (value || '').replace(/\D/g, '').slice(0, 11);
+}
+
+/** Máscara progressiva ao digitar: 000.000.000-00 */
+function formatCpfInput(value: string) {
+  const digits = digitosCpf(value);
+  return digits
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d)/, '.$1-$2');
+}
+
 function formatCpf(value?: string) {
-  const digits = (value || '').replace(/\D/g, '');
+  const digits = digitosCpf(value);
   if (digits.length !== 11) return value || '—';
-  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  return formatCpfInput(digits);
+}
+
+function cpfValido(value?: string): boolean {
+  const digitos = digitosCpf(value);
+  if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) return false;
+  const digito = (base: string, pesoInicial: number) => {
+    let total = 0;
+    for (let i = 0; i < base.length; i += 1) {
+      total += Number(base[i]) * (pesoInicial - i);
+    }
+    const resto = (total * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  return digito(digitos.slice(0, 9), 10) === Number(digitos[9])
+    && digito(digitos.slice(0, 10), 11) === Number(digitos[10]);
 }
 
 function formatDateBr(value?: string | null) {
@@ -44,7 +72,8 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
   const filiaisQuery = useFiliaisQuadroRH();
   const salvando = cadastrar.isPending || atualizar.isPending;
   const [nome, setNome] = useState(funcionario?.nomeCompleto ?? '');
-  const [cpf, setCpf] = useState(funcionario ? formatCpf(funcionario.cpf) : '');
+  const [cpf, setCpf] = useState(funcionario ? formatCpfInput(funcionario.cpf || '') : '');
+  const [cpfErro, setCpfErro] = useState('');
   const [filial, setFilial] = useState(funcionario?.filial ?? '');
   const [cargo, setCargo] = useState(funcionario?.cargo ?? '');
   const [departamento, setDepartamento] = useState(funcionario?.departamento ?? '');
@@ -54,9 +83,28 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
   const [erro, setErro] = useState('');
   const opcoesFilial = opcoesFilialCadastro(filiaisQuery.data, funcionario?.filial);
 
+  const onCpfChange = (valor: string) => {
+    const formatado = formatCpfInput(valor);
+    setCpf(formatado);
+    const digitos = digitosCpf(formatado);
+    if (digitos.length === 0) {
+      setCpfErro('');
+    } else if (digitos.length < 11) {
+      setCpfErro('');
+    } else if (!cpfValido(digitos)) {
+      setCpfErro('CPF inválido.');
+    } else {
+      setCpfErro('');
+    }
+  };
+
   const enviar = async (event: React.FormEvent) => {
     event.preventDefault();
     setErro('');
+    if (!cpfValido(cpf)) {
+      setCpfErro(digitosCpf(cpf).length === 11 ? 'CPF inválido.' : 'Informe um CPF com 11 dígitos.');
+      return;
+    }
     const payload = {
       nomeCompleto: nome.trim(),
       cpf,
@@ -101,7 +149,18 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
             <label htmlFor="quadro-cpf">CPF</label>
-            <input id="quadro-cpf" value={cpf} onChange={(event) => setCpf(event.target.value)} required />
+            <input
+              id="quadro-cpf"
+              value={cpf}
+              onChange={(event) => onCpfChange(event.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="000.000.000-00"
+              maxLength={14}
+              required
+              aria-invalid={Boolean(cpfErro)}
+            />
+            {cpfErro && <p style={{ color: '#e11d48', fontSize: '12px', margin: '6px 0 0' }}>{cpfErro}</p>}
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
             <label htmlFor="quadro-filial">Filial</label>
