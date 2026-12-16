@@ -120,27 +120,6 @@ export const FUNCAO_ITEMS = [
     description: 'Permite criar, editar e excluir tipos de resposta das auditorias.',
   },
   {
-    module: 'Marketing',
-    aba: 'campanhas',
-    key: 'criar-campanhas',
-    label: 'Criar',
-    description: 'Permite registrar novas campanhas no calendário de marketing.',
-  },
-  {
-    module: 'Marketing',
-    aba: 'campanhas',
-    key: 'editar-campanhas',
-    label: 'Editar',
-    description: 'Permite alterar campanhas e movê-las no kanban.',
-  },
-  {
-    module: 'Marketing',
-    aba: 'campanhas',
-    key: 'excluir-campanhas',
-    label: 'Excluir',
-    description: 'Permite excluir campanhas do calendário.',
-  },
-  {
     module: 'Frota',
     aba: 'olho-vivo',
     key: 'responder-olho-vivo',

@@ -27,7 +27,7 @@ PARTES = (
     {'ambiente': 'SGQ', 'parte': 'matriz', 'rotulo': 'Matriz de conhecimento'},
     {'ambiente': 'SGQ', 'parte': 'auditorias', 'rotulo': 'Auditorias'},
     {'ambiente': 'SGQ', 'parte': 'normas', 'rotulo': 'Normas'},
-    {'ambiente': 'Marketing', 'parte': 'campanhas', 'rotulo': 'Calendário Transcamila'},
+    {'ambiente': 'Marketing', 'parte': 'calendario-editorial', 'rotulo': 'Calendário editorial'},
     {'ambiente': 'Logística', 'parte': 'configuracoes', 'rotulo': 'Configurações gerais'},
     {'ambiente': 'Comercial', 'parte': 'cadastro-clientes', 'rotulo': 'Clientes'},
     {'ambiente': 'Comercial', 'parte': 'cadastro-tabela-frete', 'rotulo': 'Tabela frete'},

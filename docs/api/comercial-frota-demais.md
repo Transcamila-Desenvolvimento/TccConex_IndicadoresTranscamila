@@ -54,7 +54,7 @@ Prefixo `/api/logistica/`. As duas views usam `permission_module = 'Logística'`
 
 ## Marketing { #api-marketing }
 
-Prefixo `/api/marketing/`. `campanhas/` mais `drive/status/`, `drive/browse/`, `drive/thumbnail/` e `drive/preview/`.
+Prefixo `/api/marketing/`. `campanhas/` mais `drive/status/`, `drive/browse/`, `drive/thumbnail/` e `drive/preview/` (legado do antigo Calendário Transcamila; a UI ativa é o Calendário editorial, ainda sem API própria).
 
 Ações de campanha lidas no código: `quadro`, `mover-status`, `membros`, `membros/remover`, `atribuir-me`, `participar`, `comentarios`, `midias`, `midias/remover`.
 

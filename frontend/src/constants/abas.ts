@@ -44,7 +44,7 @@ export const ABA_ITEMS = [
   { module: 'SGQ', key: 'sipoc', label: 'SIPOC', path: '/sgq/sipoc' },
 
   { module: 'Marketing', key: 'home', label: 'Home Marketing', path: '/marketing' },
-  { module: 'Marketing', key: 'campanhas', label: 'Calendário Transcamila', path: '/marketing/campanhas' },
+  { module: 'Marketing', key: 'calendario-editorial', label: 'Calendário editorial', path: '/marketing/calendario-editorial' },
 
   { module: 'Logística', key: 'home', label: 'Home Logística', path: '/logistica' },
   { module: 'Logística', key: 'configuracoes', label: 'Configurações gerais', path: '/logistica/configuracoes' },
