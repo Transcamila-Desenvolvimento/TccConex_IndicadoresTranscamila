@@ -55,56 +55,13 @@ def forwards_migrar_sot(apps, schema_editor):
     if not atual:
         return
 
-    # Normalização inline (evita import de utils na migração).
-    import re
-    import unicodedata
-
-    aliases = {
-        'matriz': 'Ibiporã (Matriz)',
-        'ibipora': 'Ibiporã (Matriz)',
-        'ibipora (matriz)': 'Ibiporã (Matriz)',
-        'paranagua': 'Paranaguá',
-        'porto alegre': 'Porto Alegre',
-        'rondonopolis': 'Rondonópolis',
-    }
-
-    def _norm_filial(raw):
-        texto = str(raw or '').strip()
-        if not texto:
-            return ''
-        oficiais = ['Ibiporã (Matriz)', 'Rondonópolis', 'Paranaguá', 'Porto Alegre']
-        for oficial in oficiais:
-            if texto.casefold() == oficial.casefold():
-                return oficial
-        chave = unicodedata.normalize('NFKD', texto)
-        chave = ''.join(c for c in chave if not unicodedata.combining(c)).casefold()
-        chave = re.sub(r'\s+\d+$', '', chave).strip()
-        chave = re.sub(r'\s+', ' ', chave)
-        if chave in aliases:
-            return aliases[chave]
-        if 'matriz' in chave or 'ibipora' in chave:
-            return 'Ibiporã (Matriz)'
-        if 'paranagua' in chave:
-            return 'Paranaguá'
-        if 'porto alegre' in chave:
-            return 'Porto Alegre'
-        if 'rondonopolis' in chave:
-            return 'Rondonópolis'
-        return texto
-
-    for colab in Colaborador.objects.exclude(filial='').iterator():
-        nova = _norm_filial(colab.filial)
-        if nova and nova != colab.filial:
-            Colaborador.objects.filter(pk=colab.pk).update(filial=nova)
-
     for mov in MovimentacaoColaborador.objects.filter(lote_id=atual.pk).iterator():
-        filial = _norm_filial(mov.filial) or (mov.filial or '')
         colab, _created = Colaborador.objects.get_or_create(
             cpf=mov.cpf,
             defaults={
                 'matricula': (mov.cpf or '')[:8],
                 'nome_completo': mov.nome,
-                'filial': filial,
+                'filial': mov.filial or '',
                 'cargo': mov.funcao or '',
                 'situacao': mov.situacao or '',
                 'data_admissao': mov.data_admissao,
@@ -117,7 +74,7 @@ def forwards_migrar_sot(apps, schema_editor):
         Colaborador.objects.filter(pk=colab.pk).update(
             ativo=True,
             nome_completo=mov.nome or colab.nome_completo,
-            filial=filial or colab.filial,
+            filial=mov.filial or colab.filial,
             cargo=mov.funcao or colab.cargo,
             situacao=mov.situacao or colab.situacao,
             categoria=mov.categoria or colab.categoria,

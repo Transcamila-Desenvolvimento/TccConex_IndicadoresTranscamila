@@ -15,9 +15,6 @@ from .models import (
     LoteMovimentacaoRH,
     MovimentacaoColaborador,
 )
-from .utils import normalizar_filial_rh
-
-
 def snapshot_colaborador(colab: Colaborador) -> dict:
     return {
         'cpf': colab.cpf,
@@ -140,8 +137,6 @@ def upsert_colaborador_from_import(
 ) -> Colaborador:
     """Upsert usado pelo import Excel: marca ativo e espelha salário."""
     payload = dict(defaults)
-    if 'filial' in payload:
-        payload['filial'] = normalizar_filial_rh(payload.get('filial')) or (payload.get('filial') or '')
     payload['ativo'] = True
     if salario is not None:
         payload['salario_atual'] = salario
@@ -235,21 +230,9 @@ def migrar_quadro_para_colaborador() -> dict:
     return {'criados': criados, 'atualizados': atualizados}
 
 
-def normalizar_filiais_colaboradores() -> int:
-    """Regrava filiais brutas do Excel para os nomes canônicos do quadro."""
-    atualizados = 0
-    for colab in Colaborador.objects.exclude(filial='').iterator():
-        nova = normalizar_filial_rh(colab.filial)
-        if nova and nova != colab.filial:
-            Colaborador.objects.filter(pk=colab.pk).update(filial=nova)
-            atualizados += 1
-    return atualizados
-
-
 @transaction.atomic
 def backfill_ativo_do_ultimo_lote() -> dict:
     """Zera todos os ativos e reativa somente CPFs do lote mais recente."""
-    filiais_norm = normalizar_filiais_colaboradores()
     limpos = Colaborador.objects.filter(ativo=True).update(ativo=False)
     FuncionarioQuadro.objects.filter(ativo=True).update(ativo=False)
 
@@ -259,13 +242,12 @@ def backfill_ativo_do_ultimo_lote() -> dict:
 
     ativos = 0
     for mov in MovimentacaoColaborador.objects.filter(lote=atual).iterator():
-        filial = normalizar_filial_rh(mov.filial) or (mov.filial or '')
         colab, _ = Colaborador.objects.get_or_create(
             cpf=mov.cpf,
             defaults={
                 'matricula': (mov.cpf or '')[:8],
                 'nome_completo': mov.nome,
-                'filial': filial,
+                'filial': mov.filial or '',
                 'cargo': mov.funcao or '',
                 'situacao': mov.situacao or '',
                 'data_admissao': mov.data_admissao,
@@ -278,7 +260,7 @@ def backfill_ativo_do_ultimo_lote() -> dict:
         updates = {
             'ativo': True,
             'nome_completo': mov.nome or colab.nome_completo,
-            'filial': filial or colab.filial,
+            'filial': mov.filial or colab.filial,
             'cargo': mov.funcao or colab.cargo,
             'situacao': mov.situacao or colab.situacao,
             'categoria': mov.categoria or colab.categoria,
@@ -290,4 +272,4 @@ def backfill_ativo_do_ultimo_lote() -> dict:
         Colaborador.objects.filter(pk=colab.pk).update(**updates)
         ativos += 1
 
-    return {'limpos': limpos, 'ativos': ativos, 'filiaisNormalizadas': filiais_norm}
+    return {'limpos': limpos, 'ativos': ativos}

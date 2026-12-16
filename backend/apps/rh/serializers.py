@@ -82,12 +82,20 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
         return nome
 
     def validate_filial(self, value):
-        from .utils import normalizar_filial_rh
-
-        filial = normalizar_filial_rh(value)
+        filial = (value or '').strip()
         if not filial:
             raise serializers.ValidationError('Informe a filial.')
-        if filial not in FILIAIS_QUADRO:
+        # Oficiais do cadastro manual + valores já existentes no import/relatório.
+        existentes = set(
+            Colaborador.objects.exclude(filial__isnull=True)
+            .exclude(filial='')
+            .values_list('filial', flat=True)
+            .distinct()
+        )
+        if self.instance is not None and self.instance.filial:
+            existentes.add(self.instance.filial)
+        permitidas = set(FILIAIS_QUADRO) | existentes
+        if filial not in permitidas:
             raise serializers.ValidationError('Filial inválida.')
         return filial
 
