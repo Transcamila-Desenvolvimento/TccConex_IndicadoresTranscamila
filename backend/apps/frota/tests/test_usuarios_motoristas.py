@@ -1,4 +1,4 @@
-from datetime import date
+﻿from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password
@@ -6,13 +6,32 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.frota.models import UsuarioMotorista
-from apps.rh.models import FuncionarioQuadro
+from apps.frota.motoristas import sincronizar_funcionario_quadro
+from apps.rh.models import Colaborador, FuncionarioQuadro
 
 User = get_user_model()
 HEADERS = {
     'HTTP_X_PROTHON_ENVIRONMENT': 'Frota',
     'HTTP_X_PROTHON_FILIAL': 'Ibiporã (Matriz)',
 }
+HEADERS_RDN = {
+    'HTTP_X_PROTHON_ENVIRONMENT': 'Frota',
+    'HTTP_X_PROTHON_FILIAL': 'Rondonópolis',
+}
+
+
+def _motorista_quadro(**kwargs):
+    dados = {
+        'matricula': '00000000',
+        'ativo': True,
+        'desconsiderado': False,
+        'categoria': 'MOTORISTA',
+        'cargo': 'MOTORISTA',
+        'filial': 'MATRIZ',
+    }
+    dados.update(kwargs)
+    dados['matricula'] = (dados.get('cpf') or dados['matricula'])[:8]
+    return Colaborador.objects.create(**dados)
 
 
 class UsuariosMotoristaTests(TestCase):
@@ -27,45 +46,53 @@ class UsuariosMotoristaTests(TestCase):
             environments=['Frota'],
         )
         self.client.force_authenticate(self.admin)
-        self.adalto = FuncionarioQuadro.objects.create(
-            nome='ADALTO GOMES DE LIMA',
-            cpf='48101494987',
-            filial='Ibiporã (Matriz)',
-            cargo='MOTORISTA TRUCK',
-            departamento='Motoristas',
-            ativo=True,
+        self.adalto = sincronizar_funcionario_quadro(
+            _motorista_quadro(
+                nome_completo='ADALTO GOMES DE LIMA',
+                cpf='48101494987',
+                filial='MATRIZ',
+                cargo='MOTORISTA TRUCK',
+            ),
+            'Ibiporã (Matriz)',
         )
-        self.joao = FuncionarioQuadro.objects.create(
-            nome='JOÃO DA SILVA',
-            cpf='11122233344',
-            filial='Ibiporã (Matriz)',
-            cargo='MOTORISTA CARRETA',
-            departamento='Motoristas',
-            ativo=True,
+        self.joao = sincronizar_funcionario_quadro(
+            _motorista_quadro(
+                nome_completo='JOÃO DA SILVA',
+                cpf='11122233344',
+                filial='MATRIZ',
+                cargo='MOTORISTA CARRETA',
+            ),
+            'Ibiporã (Matriz)',
         )
-        FuncionarioQuadro.objects.create(
-            nome='BRUNA DAIANE SILVEIRA',
-            cpf='06287669985',
-            filial='Ibiporã (Matriz)',
-            cargo='ANALISTA FINANCEIRO I',
-            departamento='Administrativo',
-            ativo=True,
+        sincronizar_funcionario_quadro(
+            _motorista_quadro(
+                nome_completo='BRUNA DAIANE SILVEIRA',
+                cpf='06287669985',
+                filial='MATRIZ',
+                cargo='ANALISTA FINANCEIRO I',
+                categoria='ADMINISTRATIVO',
+                departamento='Administrativo',
+            ),
+            'Ibiporã (Matriz)',
         )
-        FuncionarioQuadro.objects.create(
-            nome='CARLOS INATIVO',
-            cpf='22233344455',
-            filial='Ibiporã (Matriz)',
-            cargo='MOTORISTA',
-            departamento='Motoristas',
-            ativo=False,
+        sincronizar_funcionario_quadro(
+            _motorista_quadro(
+                nome_completo='CARLOS INATIVO',
+                cpf='22233344455',
+                filial='MATRIZ',
+                cargo='MOTORISTA',
+                ativo=False,
+            ),
+            'Ibiporã (Matriz)',
         )
-        FuncionarioQuadro.objects.create(
-            nome='PEDRO DE RONDON',
-            cpf='33344455566',
-            filial='Rondonópolis',
-            cargo='MOTORISTA',
-            departamento='Motoristas',
-            ativo=True,
+        sincronizar_funcionario_quadro(
+            _motorista_quadro(
+                nome_completo='PEDRO DE RONDON',
+                cpf='33344455566',
+                filial='RONDONOPOLIS 05',
+                cargo='MOTORISTA',
+            ),
+            'Rondonópolis',
         )
 
     def test_elegiveis_so_motoristas_ativos_da_filial_com_usuario_nome_sobrenome(self):
@@ -75,6 +102,11 @@ class UsuariosMotoristaTests(TestCase):
             [(item['nomeCompleto'], item['username']) for item in response.data],
             [('ADALTO GOMES DE LIMA', 'adalto.lima'), ('JOÃO DA SILVA', 'joao.silva')],
         )
+
+    def test_elegiveis_rondonopolis_usa_filial_do_quadro_excel(self):
+        response = self.client.get('/api/frota/motoristas/elegiveis/', **HEADERS_RDN)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual([item['nomeCompleto'] for item in response.data], ['PEDRO DE RONDON'])
 
     def test_cadastra_com_senha_definida_e_nao_repete_o_motorista(self):
         criado = self.client.post(

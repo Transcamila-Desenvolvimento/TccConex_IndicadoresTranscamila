@@ -14,12 +14,13 @@ from apps.rh.models import FuncionarioQuadro
 
 from .models import UsuarioMotorista
 from .motoristas import (
-    DEPARTAMENTO_MOTORISTAS,
     aplicar_senha,
+    colaboradores_motoristas_ativos,
     emitir_token_motorista,
     motorista_elegivel,
     partes_do_nome,
     senha_confere,
+    sincronizar_funcionario_quadro,
     username_disponivel,
     usuario_pelo_token,
     usernames_ocupados,
@@ -221,18 +222,14 @@ class MotoristasElegiveisView(ModuleScopedViewMixin, APIView):
 
     def get(self, request):
         filial = _filial_da_sessao(request)
-        funcionarios = (
-            FuncionarioQuadro.objects
-            .filter(
-                filial=filial,
-                ativo=True,
-                departamento=DEPARTAMENTO_MOTORISTAS,
-                usuario_motorista__isnull=True,
-            )
-            .order_by('nome')
-        )
         ocupados = usernames_ocupados()
-        return Response([_elegivel_payload(funcionario, ocupados) for funcionario in funcionarios])
+        elegiveis = []
+        for colaborador in colaboradores_motoristas_ativos(filial):
+            funcionario = sincronizar_funcionario_quadro(colaborador, filial)
+            if UsuarioMotorista.objects.filter(funcionario=funcionario).exists():
+                continue
+            elegiveis.append(_elegivel_payload(funcionario, ocupados))
+        return Response(elegiveis)
 
 
 def _token_do_pedido(request) -> str:

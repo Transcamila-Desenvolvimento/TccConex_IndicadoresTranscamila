@@ -7,8 +7,8 @@ from rest_framework.test import APIClient
 from apps.frota.desempenho import garantir_padrao
 from apps.frota.management.commands.sincronizar_quadro_desempenho import aplicar
 from apps.frota.models import CriterioDesempenho, FaixaBonificacao, GrupoCriterioDesempenho, OcorrenciaDesempenho, UsuarioMotorista
-from apps.frota.motoristas import aplicar_senha
-from apps.rh.models import FuncionarioQuadro
+from apps.frota.motoristas import aplicar_senha, sincronizar_funcionario_quadro
+from apps.rh.models import Colaborador, FuncionarioQuadro
 
 User = get_user_model()
 HEADERS = {
@@ -30,13 +30,17 @@ class DesempenhoMotoristasTests(TestCase):
         )
         self.client.force_authenticate(self.admin)
         garantir_padrao()
-        self.adalto = FuncionarioQuadro.objects.create(
-            nome='ADALTO GOMES DE LIMA',
-            cpf='48101494987',
-            filial='Ibiporã (Matriz)',
-            cargo='MOTORISTA TRUCK',
-            departamento='Motoristas',
-            ativo=True,
+        self.adalto = sincronizar_funcionario_quadro(
+            Colaborador.objects.create(
+                cpf='48101494987',
+                matricula='48101494',
+                nome_completo='ADALTO GOMES DE LIMA',
+                filial='MATRIZ',
+                cargo='MOTORISTA TRUCK',
+                categoria='MOTORISTA',
+                ativo=True,
+            ),
+            'Ibiporã (Matriz)',
         )
         self.checklist = CriterioDesempenho.objects.get(nome='Checklist diário realizado')
         self.alcool = CriterioDesempenho.objects.get(nome='Álcool ou substâncias')
@@ -125,8 +129,9 @@ class DesempenhoMotoristasTests(TestCase):
         self.assertEqual(anonimo.get('/api/frota/motoristas/desempenho/').status_code, 401)
 
     def test_experiencia_segura_a_bonificacao_por_tres_meses(self):
-        self.adalto.data_admissao = date(2026, 5, 1)
-        self.adalto.save(update_fields=['data_admissao'])
+        colab = Colaborador.objects.get(cpf='48101494987')
+        colab.data_admissao = date(2026, 5, 1)
+        colab.save(update_fields=['data_admissao'])
         junho = self.client.get('/api/frota/desempenho/apuracao/?ano=2026&mes=6', **HEADERS)
         linha = junho.data['motoristas'][0]
         self.assertEqual(linha['nota'], '100.00')
@@ -135,21 +140,25 @@ class DesempenhoMotoristasTests(TestCase):
         self.assertEqual(linha['valor'], '0.00')
         self.assertEqual(junho.data['resumo']['comBonificacao'], 0)
 
-        self.adalto.data_admissao = date(2026, 3, 1)
-        self.adalto.save(update_fields=['data_admissao'])
+        colab.data_admissao = date(2026, 3, 1)
+        colab.save(update_fields=['data_admissao'])
         agosto = self.client.get('/api/frota/desempenho/apuracao/?ano=2026&mes=6', **HEADERS)
         liberado = agosto.data['motoristas'][0]
         self.assertFalse(liberado['emExperiencia'])
         self.assertEqual(liberado['valor'], '500.00')
 
     def test_apuracao_pagina_e_o_extrato_sai_em_pdf(self):
-        FuncionarioQuadro.objects.create(
-            nome='BRUNO DA SILVA',
-            cpf='39053344705',
-            filial='Ibiporã (Matriz)',
-            cargo='MOTORISTA',
-            departamento='Motoristas',
-            ativo=True,
+        sincronizar_funcionario_quadro(
+            Colaborador.objects.create(
+                cpf='39053344705',
+                matricula='39053344',
+                nome_completo='BRUNO DA SILVA',
+                filial='MATRIZ',
+                cargo='MOTORISTA',
+                categoria='MOTORISTA',
+                ativo=True,
+            ),
+            'Ibiporã (Matriz)',
         )
         pagina = self.client.get('/api/frota/desempenho/apuracao/?ano=2026&mes=8&page=1&page_size=1', **HEADERS)
         self.assertEqual(pagina.status_code, 200, pagina.data)

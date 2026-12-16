@@ -24,7 +24,7 @@ from .models import (
     OcorrenciaDesempenho,
     ParametroBonificacao,
 )
-from .motoristas import DEPARTAMENTO_MOTORISTAS
+from .motoristas import sincronizar_motoristas_da_filial
 
 CENTAVO = Decimal('0.01')
 ZERO = Decimal('0.00')
@@ -293,8 +293,9 @@ def apurar_filial(filial: str, ano: int, mes: int, busca: str = '') -> dict:
     for ocorrencia in ocorrencias:
         por_funcionario.setdefault(ocorrencia.funcionario_id, []).append(ocorrencia)
 
-    consulta = FuncionarioQuadro.objects.filter(filial=filial).filter(
-        Q(departamento=DEPARTAMENTO_MOTORISTAS, ativo=True) | Q(pk__in=por_funcionario.keys())
+    ids_quadro = {item.pk for item in sincronizar_motoristas_da_filial(filial)}
+    consulta = FuncionarioQuadro.objects.filter(
+        Q(pk__in=ids_quadro) | Q(pk__in=por_funcionario.keys(), filial=filial)
     )
     if busca.strip():
         consulta = consulta.filter(nome__icontains=busca.strip())
