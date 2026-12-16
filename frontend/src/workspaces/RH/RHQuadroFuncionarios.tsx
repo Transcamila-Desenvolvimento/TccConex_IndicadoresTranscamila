@@ -112,7 +112,7 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
       cargo: cargo.trim(),
       departamento,
       dataAdmissao: admissao || null,
-      dataDemissao: demissao || null,
+      dataDemissao: ativo ? null : (demissao || null),
       ativo,
     };
     try {
@@ -182,7 +182,15 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
             <label htmlFor="quadro-status">Status</label>
-            <select id="quadro-status" value={ativo ? 'ativo' : 'inativo'} onChange={(event) => setAtivo(event.target.value === 'ativo')}>
+            <select
+              id="quadro-status"
+              value={ativo ? 'ativo' : 'inativo'}
+              onChange={(event) => {
+                const agoraAtivo = event.target.value === 'ativo';
+                setAtivo(agoraAtivo);
+                if (agoraAtivo) setDemissao('');
+              }}
+            >
               <option value="ativo">Ativo</option>
               <option value="inativo">Inativo</option>
             </select>
@@ -191,10 +199,12 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
             <label htmlFor="quadro-admissao">Admissão</label>
             <input id="quadro-admissao" type="date" value={admissao} onChange={(event) => setAdmissao(event.target.value)} />
           </div>
-          <div className="login-group" style={{ marginBottom: 0 }}>
-            <label htmlFor="quadro-demissao">Demissão</label>
-            <input id="quadro-demissao" type="date" value={demissao} onChange={(event) => setDemissao(event.target.value)} />
-          </div>
+          {!ativo && (
+            <div className="login-group" style={{ marginBottom: 0 }}>
+              <label htmlFor="quadro-demissao">Demissão</label>
+              <input id="quadro-demissao" type="date" value={demissao} onChange={(event) => setDemissao(event.target.value)} />
+            </div>
+          )}
         </div>
         {erro && <p style={{ color: '#e11d48', fontSize: '13px', margin: '12px 0 0' }}>{erro}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '20px' }}>
