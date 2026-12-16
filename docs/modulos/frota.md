@@ -13,7 +13,7 @@ Ocorrências/bonificação e cadastro de usuários do app puxam motoristas **ati
 | Ibiporã (Matriz) | `MATRIZ` e equivalentes (ex.: Ibiporã) |
 | Rondonópolis | `RONDONOPOLIS…` (ex.: `RONDONOPOLIS 05`) |
 
-Motorista = `categoria=MOTORISTA`, ou departamento `Motoristas`, ou cargo com MOTORISTA/CONDUTOR/CARRETEIRO. O sistema espelha esses registros em `FuncionarioQuadro` (por CPF) para manter as FKs de `UsuarioMotorista` e `OcorrenciaDesempenho`.
+Motorista = departamento **`Motoristas`** no quadro (não depende do cargo). Exclui afastados (`situacao` com AFASTADO). O sistema espelha esses registros em `FuncionarioQuadro` (por CPF) para manter as FKs de `UsuarioMotorista` e `OcorrenciaDesempenho`.
 
 O login do motorista é `POST /api/frota/motoristas/login/`, com `AllowAny`. Não é o `POST /api/auth/login/`. `UsuarioMotorista` guarda a senha no próprio model.
 

@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.accounts.constants import DEPARTAMENTOS_QUADRO
 from apps.rh.import_service import clean_cpf
 from apps.rh.models import Colaborador, FuncionarioQuadro
+from apps.rh.utils import situacao_indica_afastado
 
 from .models import UsuarioMotorista
 
@@ -23,9 +24,6 @@ _FROTA_FILIAL_RH_TOKENS: dict[str, tuple[str, ...]] = {
     'Ibiporã (Matriz)': ('MATRIZ', 'IBIPORA', 'IBIPORÃ'),
     'Rondonópolis': ('RONDONOPOLIS', 'RONDONÓPOLIS'),
 }
-_CARGO_MOTORISTA_TOKENS = ('MOTORISTA', 'CONDUTOR', 'CARRETEIRO')
-
-
 def _sem_acento_upper(texto: str) -> str:
     normalizado = unicodedata.normalize('NFD', texto or '')
     return ''.join(c for c in normalizado if unicodedata.category(c) != 'Mn').upper()
@@ -40,17 +38,15 @@ def q_filial_rh_da_sessao_frota(filial_sessao: str) -> Q:
 
 
 def q_motorista_quadro() -> Q:
-    """Motorista no quadro vivo: categoria, departamento ou cargo típico."""
-    q = Q(categoria__iexact='MOTORISTA') | Q(departamento__iexact=DEPARTAMENTO_MOTORISTAS)
-    for token in _CARGO_MOTORISTA_TOKENS:
-        q |= Q(cargo__icontains=token)
-    return q
+    """Motorista no quadro vivo: somente departamento Motoristas."""
+    return Q(departamento__iexact=DEPARTAMENTO_MOTORISTAS)
 
 
 def colaboradores_motoristas_ativos(filial_sessao: str) -> QuerySet[Colaborador]:
     return (
         Colaborador.objects
         .filter(ativo=True, desconsiderado=False)
+        .exclude(situacao__icontains='AFASTADO')
         .filter(q_filial_rh_da_sessao_frota(filial_sessao))
         .filter(q_motorista_quadro())
         .order_by('nome_completo')
@@ -73,12 +69,7 @@ def colaborador_bate_filial_frota(filial_colaborador: str | None, filial_sessao:
 
 
 def eh_motorista_colaborador(colaborador: Colaborador) -> bool:
-    if (colaborador.categoria or '').strip().upper() == 'MOTORISTA':
-        return True
-    if (colaborador.departamento or '').strip() == DEPARTAMENTO_MOTORISTAS:
-        return True
-    cargo = (colaborador.cargo or '').upper()
-    return any(token in cargo for token in _CARGO_MOTORISTA_TOKENS)
+    return (colaborador.departamento or '').strip().casefold() == DEPARTAMENTO_MOTORISTAS.casefold()
 
 
 def sincronizar_funcionario_quadro(colaborador: Colaborador, filial_sessao: str) -> FuncionarioQuadro:
@@ -151,6 +142,8 @@ def motorista_elegivel(funcionario: FuncionarioQuadro, filial: str) -> str | Non
     if colaborador is not None:
         if not colaborador.ativo or colaborador.desconsiderado:
             return 'Somente colaboradores ativos do quadro podem receber usuário.'
+        if situacao_indica_afastado(colaborador.situacao):
+            return 'Colaboradores afastados não podem receber usuário no aplicativo.'
         if not eh_motorista_colaborador(colaborador):
             return 'Somente motoristas do quadro de ativos podem receber usuário.'
         if not colaborador_bate_filial_frota(colaborador.filial, filial):

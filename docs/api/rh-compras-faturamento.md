@@ -22,7 +22,7 @@ Router e tipo lido na view:
 | `pjs/` | `ColaboradorPJViewSet` | `ModelViewSet` |
 | `cargos/` | `CargoMappingViewSet` | `ModelViewSet` |
 | `colaboradores/` | `ColaboradorViewSet` | `ModelViewSet` (base viva SoT; `inativar`/`reativar`) |
-| `quadro/` | `FuncionarioQuadroViewSet` | Proxy sobre `Colaborador` (compat) |
+| `quadro/` | `FuncionarioQuadroViewSet` | Proxy sobre `Colaborador` (compat). Query `ativo`: `true` (sem afastados), `afastado`, `false`. Resposta inclui `situacao` |
 | `historico-salarial/` | `HistoricoSalarialViewSet` | `ReadOnlyModelViewSet` |
 | `alteracoes/` | `InconsistenciaColaboradorViewSet` | `ModelViewSet` |
 | `documentos/` | `DocumentoRHViewSet` | `ModelViewSet` |

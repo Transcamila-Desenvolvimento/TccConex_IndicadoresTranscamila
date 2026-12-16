@@ -1024,6 +1024,38 @@ class QuadroFuncionariosTests(TestCase):
         self.assertEqual(response.data['count'], 0)
         self.assertEqual(response.data['results'], [])
 
+    def test_quadro_separa_ativo_e_afastado(self):
+        headers = auth_headers(self.user, 'RH')
+        Colaborador.objects.create(
+            cpf='11122233344',
+            matricula='11122233',
+            nome_completo='Motorista Ativo',
+            filial='MATRIZ',
+            cargo='MOTORISTA TRUCK I',
+            departamento='Motoristas',
+            situacao='ATIVO',
+            ativo=True,
+        )
+        Colaborador.objects.create(
+            cpf='55566677788',
+            matricula='55566677',
+            nome_completo='Motorista Afastado',
+            filial='MATRIZ',
+            cargo='MOTORISTA TRUCK I',
+            departamento='Motoristas',
+            situacao='AFASTADO TEMP.',
+            ativo=True,
+        )
+        ativos = self.client.get('/api/rh/quadro/?ativo=true', **headers)
+        self.assertEqual(ativos.status_code, 200, ativos.data)
+        self.assertEqual([item['nomeCompleto'] for item in ativos.data['results']], ['Motorista Ativo'])
+        self.assertEqual(ativos.data['results'][0].get('situacao'), 'ATIVO')
+
+        afastados = self.client.get('/api/rh/quadro/?ativo=afastado', **headers)
+        self.assertEqual(afastados.status_code, 200, afastados.data)
+        self.assertEqual([item['nomeCompleto'] for item in afastados.data['results']], ['Motorista Afastado'])
+        self.assertIn('AFASTADO', (afastados.data['results'][0].get('situacao') or '').upper())
+
     def test_cadastra_edita_ativa_e_inativa(self):
         headers = auth_headers(self.user, 'RH')
         criado = self.client.post(

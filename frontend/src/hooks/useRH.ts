@@ -288,7 +288,7 @@ export function useColaboradoresRH(params: { search?: string; desconsiderados?: 
 export function useQuadroFuncionariosRH(params: {
   search?: string;
   filial?: string;
-  ativo?: boolean;
+  ativo?: boolean | 'afastado';
   page?: number;
   pageSize?: number;
 }) {

@@ -41,6 +41,16 @@ function formatCpf(value?: string) {
   return formatCpfInput(digits);
 }
 
+function statusQuadroLabel(funcionario: FuncionarioQuadro): { label: string; className: string } {
+  if (funcionario.ativo === false) {
+    return { label: 'Inativo', className: 'is-inactive' };
+  }
+  if ((funcionario.situacao || '').toUpperCase().includes('AFASTADO')) {
+    return { label: 'Afastado', className: 'is-warning' };
+  }
+  return { label: 'Ativo', className: 'is-active' };
+}
+
 function cpfValido(value?: string): boolean {
   const digitos = digitosCpf(value);
   if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) return false;
@@ -241,7 +251,7 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const quadroQuery = useQuadroFuncionariosRH({
     search: buscaAplicada || undefined,
     filial: filial || undefined,
-    ativo: status === '' ? undefined : status === 'ativo',
+    ativo: status === '' ? undefined : status === 'afastado' ? 'afastado' : status === 'ativo',
     page,
     pageSize,
   });
@@ -339,6 +349,7 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
           >
             <option value="">Ativos e inativos</option>
             <option value="ativo">Ativo</option>
+            <option value="afastado">Afastado</option>
             <option value="inativo">Inativo</option>
           </select>
         </div>
@@ -442,8 +453,8 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
                       <td className="col-cargo">{funcionario.cargo || '—'}</td>
                       <td className="col-depto">{funcionario.departamento || '—'}</td>
                       <td className="col-status">
-                        <span className={`status-dot-label ${funcionario.ativo === false ? 'is-inactive' : 'is-active'}`}>
-                          {funcionario.ativo === false ? 'Inativo' : 'Ativo'}
+                        <span className={`status-dot-label ${statusQuadroLabel(funcionario).className}`}>
+                          {statusQuadroLabel(funcionario).label}
                         </span>
                       </td>
                       <td className="col-data">{formatDateBr(funcionario.dataAdmissao)}</td>

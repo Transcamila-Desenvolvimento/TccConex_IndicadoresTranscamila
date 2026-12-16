@@ -17,9 +17,13 @@ Fonte: `ABA_ITEMS` e `RHWorkspace.tsx`.
 
 O quadro inclui a filial Porto Alegre em `FILIAIS_QUADRO`, além de Ibiporã, Rondonópolis e Paranaguá.
 
-### Quadro (agora)
+### Quadro de ativos
 
-Lista paginada de `Colaborador` com `ativo`. Cadastro, edição, ativar/inativar em tempo real. Gera `EventoColaborador`.
+Lista paginada de `Colaborador`. A coluna Status usa `ativo` e a `situacao` do Excel: **Ativo**, **Afastado** (`situacao` contendo AFASTADO) ou **Inativo**. Continua no quadro se `ativo=True` (ainda no último lote), mesmo afastado. Cadastro, edição, ativar/inativar em tempo real. Gera `EventoColaborador`.
+
+Filtro `ativo`: `true` = ativos sem afastamento; `afastado` = ativos com situação de afastamento; `false` = inativos.
+
+Afastados **não** entram em Frota (motoristas/bonificação), sugestões de Compras nem no card **Ativos agora** do indicador.
 
 ### Movimentação do mês
 
@@ -32,6 +36,6 @@ Lotes (`LoteMovimentacaoRH` + `MovimentacaoColaborador`): import Excel (gera o s
 | Rotas `/api/rh/` | [API RH](../api/rh-compras-faturamento.md#api-rh) |
 | Tabelas | [Modelos `rh`](../banco-de-dados/modelos.md#rh) |
 
-A base viva (`Colaborador.ativo`) alimenta sugestões de Compras e o card **Ativos agora** do indicador. Na migração e a cada import de lote, o quadro ativo é zerado e só ficam ativos os CPFs do **último lote importado**. A série mensal do indicador continua lendo os lotes.
+A base viva (`Colaborador.ativo`, sem afastados) alimenta sugestões de Compras, Frota e o card **Ativos agora** do indicador. Na migração e a cada import de lote, o quadro ativo é zerado e só ficam ativos os CPFs do **último lote importado**. A série mensal do indicador continua lendo os lotes.
 
 O indicador Movimentação de RH é outra tela, em [Indicadores](indicadores.md).

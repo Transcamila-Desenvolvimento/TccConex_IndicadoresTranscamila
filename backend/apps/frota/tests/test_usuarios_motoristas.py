@@ -25,9 +25,11 @@ def _motorista_quadro(**kwargs):
         'matricula': '00000000',
         'ativo': True,
         'desconsiderado': False,
-        'categoria': 'MOTORISTA',
+        'categoria': 'OPERACIONAL',
+        'departamento': 'Motoristas',
         'cargo': 'MOTORISTA',
         'filial': 'MATRIZ',
+        'situacao': 'ATIVO',
     }
     dados.update(kwargs)
     dados['matricula'] = (dados.get('cpf') or dados['matricula'])[:8]
@@ -107,6 +109,21 @@ class UsuariosMotoristaTests(TestCase):
         response = self.client.get('/api/frota/motoristas/elegiveis/', **HEADERS_RDN)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual([item['nomeCompleto'] for item in response.data], ['PEDRO DE RONDON'])
+
+    def test_elegiveis_exclui_afastados(self):
+        _motorista_quadro(
+            nome_completo='MOTORISTA AFASTADO',
+            cpf='77788899900',
+            filial='MATRIZ',
+            cargo='MOTORISTA TRUCK I',
+            departamento='Motoristas',
+            situacao='AFASTADO TEMP.',
+        )
+        response = self.client.get('/api/frota/motoristas/elegiveis/', **HEADERS)
+        self.assertEqual(response.status_code, 200, response.data)
+        nomes = [item['nomeCompleto'] for item in response.data]
+        self.assertIn('ADALTO GOMES DE LIMA', nomes)
+        self.assertNotIn('MOTORISTA AFASTADO', nomes)
 
     def test_cadastra_com_senha_definida_e_nao_repete_o_motorista(self):
         criado = self.client.post(
