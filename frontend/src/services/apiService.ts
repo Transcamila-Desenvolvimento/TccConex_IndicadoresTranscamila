@@ -881,6 +881,7 @@ function normalizeRHIndicadorResponse(raw: any): RHIndicadorResponse {
     },
     summary: {
       totalColaboradores: Number(raw?.summary?.totalColaboradores ?? 0),
+      ativosAgora: Number(raw?.summary?.ativosAgora ?? 0),
       payrollTotal: Number(raw?.summary?.payrollTotal ?? 0),
       salarioMedio: Number(raw?.summary?.salarioMedio ?? 0),
       feriasAtual: Number(raw?.summary?.feriasAtual ?? 0),
@@ -2042,6 +2043,15 @@ export const apiService = {
 
   async getLotesRH(): Promise<LoteMovimentacaoRH[]> {
     const { data } = await api.get('/api/rh/lotes/');
+    return data;
+  },
+
+  async fecharMesRH(payload: {
+    mes: number;
+    ano: number;
+    sobrescrever?: boolean;
+  }): Promise<{ success: boolean; total: number; loteId: string; mes: number; ano: number }> {
+    const { data } = await api.post('/api/rh/lotes/fechar_mes/', payload);
     return data;
   },
 

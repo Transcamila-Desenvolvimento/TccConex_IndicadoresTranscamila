@@ -500,22 +500,11 @@ const DashboardLayout: React.FC = () => {
         show: selectedEnvironment === 'RH' && canAba('RH', 'home')
       },
       {
-        title: "Movimentações",
-        path: "RH / Movimentações",
-        icon: (
-          <svg className="search-item-icon" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-          </svg>
-        ),
-        action: () => navigate('/rh/movimentacoes'),
-        show: selectedEnvironment === 'RH' && canAba('RH', 'movimentacoes')
-      },
-      {
-        title: "Quadro de Funcionários",
-        path: "RH / Quadro de Funcionários",
+        title: "Colaboradores",
+        path: "RH / Colaboradores",
         icon: <i className="bi bi-people search-item-icon" aria-hidden="true" />,
-        action: () => navigate('/rh/quadro-funcionarios'),
-        show: selectedEnvironment === 'RH' && canAba('RH', 'quadro-funcionarios')
+        action: () => navigate('/rh/movimentacoes'),
+        show: selectedEnvironment === 'RH' && (canAba('RH', 'movimentacoes') || canAba('RH', 'quadro-funcionarios'))
       },
       {
         title: "Matriz",
@@ -825,8 +814,9 @@ const DashboardLayout: React.FC = () => {
     if (path.startsWith('/suprimentos/cadastros/fornecedores')) return `${env} / Cadastros / Cadastro fornecedores`;
     if (path.startsWith('/suprimentos')) return `${env} / Home`;
     if (path.startsWith('/rh/documentos')) return `${env} / Matriz`;
-    if (path.startsWith('/rh/quadro-funcionarios')) return `${env} / Quadro de Funcionários`;
-    if (path.startsWith('/rh/movimentacoes')) return `${env} / Movimentações`;
+    if (path.startsWith('/rh/quadro-funcionarios') || path.startsWith('/rh/movimentacoes')) {
+      return `${env} / Colaboradores`;
+    }
     if (path.startsWith('/rh')) return env;
     if (path.startsWith('/sgq/matriz/ecossistema')) return `${env} / Matriz de conhecimento / Ecossistema SGQ`;
     if (path.startsWith('/sgq/matriz')) return `${env} / Matriz de conhecimento / Documentos`;
@@ -1422,27 +1412,15 @@ const DashboardLayout: React.FC = () => {
                   </div>
                 </Link>
                 )}
-                {canAba('RH', 'movimentacoes') && (
+                {(canAba('RH', 'movimentacoes') || canAba('RH', 'quadro-funcionarios')) && (
                 <Link
                   to="/rh/movimentacoes"
-                  className={`nav-btn ${isRouteActive('/rh/movimentacoes') ? 'active' : ''}`}
-                  data-tooltip="Movimentações"
-                >
-                  <div className="nav-btn-left">
-                    <NavIcon name="arrow-left-right" />
-                    <span className="nav-text">Movimentações</span>
-                  </div>
-                </Link>
-                )}
-                {canAba('RH', 'quadro-funcionarios') && (
-                <Link
-                  to="/rh/quadro-funcionarios"
-                  className={`nav-btn ${isRouteActive('/rh/quadro-funcionarios') ? 'active' : ''}`}
-                  data-tooltip="Quadro de Funcionários"
+                  className={`nav-btn ${isRouteActive('/rh/movimentacoes') || isRouteActive('/rh/quadro-funcionarios') ? 'active' : ''}`}
+                  data-tooltip="Colaboradores"
                 >
                   <div className="nav-btn-left">
                     <NavIcon name="people" />
-                    <span className="nav-text">Quadro de Funcionários</span>
+                    <span className="nav-text">Colaboradores</span>
                   </div>
                 </Link>
                 )}

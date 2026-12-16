@@ -32,7 +32,16 @@ class Colaborador(models.Model):
         ('MOTORISTA', 'Motorista'),
     ]
     categoria = models.CharField(max_length=50, choices=CATEGORIA_CHOICES, null=True, blank=True, verbose_name="Categoria")
-    
+
+    ativo = models.BooleanField(default=True, db_index=True, verbose_name="Ativo")
+    salario_atual = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="Salário atual",
+    )
+
     data_atualizacao = models.DateTimeField(auto_now=True)
     desconsiderado = models.BooleanField(default=False, verbose_name="Desconsiderar em Indicadores")
 
@@ -43,10 +52,58 @@ class Colaborador(models.Model):
         verbose_name = "Colaborador"
         verbose_name_plural = "Colaboradores"
         ordering = ['nome_completo']
+        indexes = [
+            models.Index(fields=['ativo', 'filial']),
+            models.Index(fields=['ativo', 'categoria']),
+        ]
+
+
+class EventoColaborador(models.Model):
+    """Histórico imutável de mudanças operacionais na base viva de colaboradores."""
+
+    TIPO_ADMISSAO = 'admissao'
+    TIPO_ALTERACAO = 'alteracao'
+    TIPO_INATIVACAO = 'inativacao'
+    TIPO_REATIVACAO = 'reativacao'
+    TIPO_DESLIGAMENTO = 'desligamento'
+    TIPO_CHOICES = [
+        (TIPO_ADMISSAO, 'Admissão'),
+        (TIPO_ALTERACAO, 'Alteração'),
+        (TIPO_INATIVACAO, 'Inativação'),
+        (TIPO_REATIVACAO, 'Reativação'),
+        (TIPO_DESLIGAMENTO, 'Desligamento'),
+    ]
+
+    colaborador = models.ForeignKey(
+        Colaborador,
+        on_delete=models.CASCADE,
+        related_name='eventos',
+        verbose_name='Colaborador',
+    )
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, verbose_name='Tipo')
+    data_evento = models.DateTimeField(default=timezone.now, db_index=True, verbose_name='Data do evento')
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name='Usuário',
+    )
+    payload_antes = models.JSONField(default=dict, blank=True)
+    payload_depois = models.JSONField(default=dict, blank=True)
+    observacao = models.CharField(max_length=255, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Evento de colaborador'
+        verbose_name_plural = 'Eventos de colaboradores'
+        ordering = ['-data_evento', '-id']
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} — {self.colaborador_id}'
 
 
 class FuncionarioQuadro(models.Model):
-    """Cadastro próprio do quadro de funcionários, independente da movimentação mensal."""
+    """Legado: dados migrados para Colaborador. Mantido só para histórico/migração."""
 
     nome = models.CharField(max_length=255, verbose_name="Nome")
     cpf = models.CharField(max_length=14, unique=True, verbose_name="CPF")

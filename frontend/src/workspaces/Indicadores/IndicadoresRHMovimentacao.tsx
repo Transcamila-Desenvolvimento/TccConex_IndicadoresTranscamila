@@ -234,6 +234,22 @@ const IndicadoresRHMovimentacao: React.FC = () => {
                   <div className="meta-fat-ref-head">
                     <CardIcon>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <circle cx="12" cy="8" r="3" />
+                        <path d="M4 19a8 8 0 0 1 16 0" />
+                      </svg>
+                    </CardIcon>
+                    <span>Ativos agora</span>
+                    <InfoTip text="Headcount em tempo real da base viva de colaboradores (Colaborador.ativo), independentemente do lote mensal." />
+                  </div>
+                  <div className="meta-fat-ref-main">
+                    <strong>{summary.ativosAgora}</strong>
+                  </div>
+                  <p className="meta-fat-ref-note">Base oficial RH</p>
+                </article>
+                <article className="meta-fat-ref-card">
+                  <div className="meta-fat-ref-head">
+                    <CardIcon>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                         <rect x="3" y="6" width="18" height="13" rx="2" />
                         <path d="M3 10h18M7 15h4" />
                       </svg>

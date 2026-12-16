@@ -76,7 +76,11 @@ class ColaboradorViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
 
         cpfs_cadastrados = set(Colaborador.objects.exclude(cpf='').values_list('cpf', flat=True))
         qs = (
-            ColaboradorRH.objects.filter(nome_completo__icontains=termo, data_demissao__isnull=True)
+            ColaboradorRH.objects.filter(
+                nome_completo__icontains=termo,
+                ativo=True,
+                data_demissao__isnull=True,
+            )
             .exclude(situacao__icontains='AFASTADO')
             .exclude(situacao__icontains='DESLIG')
             .exclude(situacao__icontains='DEMIT')

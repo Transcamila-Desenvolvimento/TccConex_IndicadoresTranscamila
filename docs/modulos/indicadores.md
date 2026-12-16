@@ -14,7 +14,7 @@ Fonte: `IndicadoresWorkspace.tsx`. O prefixo é `/indicadores/`.
 |---|---|---|
 | Fluxo de Caixa | `fluxo-caixa` | `/indicadores/fluxo-de-caixa` |
 | Meta de Faturamento | `meta-faturamento` | `/indicadores/logistica/meta-faturamento` |
-| Movimentação de RH | `movimentacao-rh` | `/indicadores/rh/movimentacao` |
+| Movimentação de RH | `movimentacao-rh` | `/indicadores/rh/movimentacao` — série mensal nos lotes; card **Ativos agora** lê `Colaborador.ativo` |
 | Satisfação dos Clientes | `satisfacao-clientes` | `/indicadores/gestao-qualidade/satisfacao-clientes` |
 | Olho vivo na estrada | `olho-vivo` | `/indicadores/frota/olho-vivo` |
 

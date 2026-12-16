@@ -8,6 +8,8 @@ import openpyxl
 from django.db import transaction
 from django.db.models import Q
 
+import calendar
+
 from .models import (
     Colaborador,
     LoteMovimentacaoRH,
@@ -17,6 +19,10 @@ from .models import (
 )
 from .utils import definir_categoria_colaborador
 from .pj_sync_service import sync_todos_pjs
+from .colaborador_service import (
+    marcar_ausentes_do_lote_como_inativos,
+    upsert_colaborador_from_import,
+)
 
 
 def _normalize_header(value) -> str:
@@ -301,11 +307,12 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
             if col_empresa is not None and row[col_empresa]:
                 colab_defaults['empresa'] = str(row[col_empresa]).strip()
                 
-            Colaborador.objects.update_or_create(
+            upsert_colaborador_from_import(
                 cpf=cpf,
-                defaults=colab_defaults
+                defaults=colab_defaults,
+                salario=salario,
             )
-            
+
             # MovimentacaoColaborador
             mov = MovimentacaoColaborador(
                 lote=lote,
@@ -360,11 +367,22 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
             situacao__icontains='PJ',
         ).count()
 
+        cpfs_anteriores = set(colabs_ant_dict.keys()) if colabs_ant_dict else set()
+        ultimo_dia = calendar.monthrange(lote.ano, lote.mes)[1]
+        inativados = marcar_ausentes_do_lote_como_inativos(
+            cpfs_presentes=cpfs_importados | set(
+                MovimentacaoColaborador.objects.filter(lote=lote).values_list('cpf', flat=True)
+            ),
+            cpfs_anteriores=cpfs_anteriores,
+            data_ref=date(lote.ano, lote.mes, ultimo_dia),
+        )
+
         return {
             'success': True,
             'imported': len(novos_objs),
             'pjs_injected': pjs_in_lote,
             'pj_sync': pj_sync,
+            'inativadosSoT': inativados,
             'total': len(novos_objs) + pjs_in_lote,
             'aba': best_sheet_name,
         }
@@ -458,20 +476,21 @@ def import_movimentacao_lote_completo(file_bytes: bytes, user) -> dict:
                 dt_adm = parse_date(row[col_admissao]) if col_admissao is not None else None
                 dt_nasc = parse_date(row[col_nasc]) if col_nasc is not None else None
                 
-                # Ficha de Colaborador
-                Colaborador.objects.get_or_create(
+                upsert_colaborador_from_import(
                     cpf=cpf,
                     defaults={
+                        'matricula': cpf[:8],
                         'nome_completo': nome,
                         'filial': filial,
                         'cargo': cargo,
                         'situacao': 'SITUACAO NORMAL',
                         'data_admissao': dt_adm,
                         'data_nascimento': dt_nasc,
-                        'categoria': definir_categoria_colaborador(cargo)
-                    }
+                        'categoria': definir_categoria_colaborador(cargo),
+                    },
+                    salario=salario,
                 )
-                
+
                 # MovimentacaoColaborador
                 mov = MovimentacaoColaborador(
                     lote=lote,
@@ -518,6 +537,15 @@ def import_movimentacao_lote_completo(file_bytes: bytes, user) -> dict:
                         
             if novos_objs:
                 MovimentacaoColaborador.objects.bulk_create(novos_objs)
+
+            ultimo_dia = calendar.monthrange(ano, mes)[1]
+            marcar_ausentes_do_lote_como_inativos(
+                cpfs_presentes=cpfs_importados | set(
+                    MovimentacaoColaborador.objects.filter(lote=lote).values_list('cpf', flat=True)
+                ),
+                cpfs_anteriores=set(colabs_ant_dict.keys()),
+                data_ref=date(ano, mes, ultimo_dia),
+            )
 
             lotes_processados += 1
             registros_total += len(novos_objs)
