@@ -63,7 +63,7 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
     nomeCompleto = serializers.CharField(source='nome_completo', max_length=255)
     dataAdmissao = serializers.DateField(source='data_admissao', required=False, allow_null=True)
     dataDemissao = serializers.DateField(source='data_demissao', required=False, allow_null=True)
-    filial = serializers.ChoiceField(choices=FILIAIS_QUADRO)
+    filial = serializers.CharField(max_length=100)
     cargo = serializers.CharField(required=False, allow_blank=True, max_length=100)
     departamento = serializers.ChoiceField(choices=DEPARTAMENTOS_QUADRO, required=False, allow_blank=True)
 
@@ -80,6 +80,24 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
         if not nome:
             raise serializers.ValidationError('Informe o nome.')
         return nome
+
+    def validate_filial(self, value):
+        filial = (value or '').strip()
+        if not filial:
+            raise serializers.ValidationError('Informe a filial.')
+        # Oficiais + valores já existentes (import Excel: MATRIZ, etc.).
+        existentes = set(
+            Colaborador.objects.exclude(filial__isnull=True)
+            .exclude(filial='')
+            .values_list('filial', flat=True)
+            .distinct()
+        )
+        if self.instance is not None and self.instance.filial:
+            existentes.add(self.instance.filial)
+        permitidas = set(FILIAIS_QUADRO) | existentes
+        if filial not in permitidas:
+            raise serializers.ValidationError('Filial inválida.')
+        return filial
 
     def validate_cpf(self, value):
         cpf = clean_cpf(value)
