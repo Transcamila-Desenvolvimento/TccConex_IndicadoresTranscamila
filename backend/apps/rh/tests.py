@@ -1258,8 +1258,8 @@ class QuadroFuncionariosTests(TestCase):
         lote = LoteMovimentacaoRH.objects.get(mes=3, ano=2026)
         self.assertTrue(lote.colaboradores.filter(cpf='77766655544').exists())
 
-    def test_filiais_quadro_inclui_valores_do_banco(self):
-        """Filtro de filial lista oficiais + nomes vindos do import (ex.: MATRIZ)."""
+    def test_filiais_quadro_normaliza_aliases_do_excel(self):
+        """Filtro lista só nomes canônicos; MATRIZ/PARANAGUA equivalem aos oficiais."""
         Colaborador.objects.create(
             cpf='44444444444',
             matricula='44444444',
@@ -1268,10 +1268,29 @@ class QuadroFuncionariosTests(TestCase):
             cargo='Auxiliar',
             ativo=True,
         )
+        Colaborador.objects.create(
+            cpf='55555555555',
+            matricula='55555555',
+            nome_completo='De Paranaguá',
+            filial='PARANAGUA',
+            cargo='Auxiliar',
+            ativo=True,
+        )
         response = self.client.get('/api/rh/quadro/filiais/', **auth_headers(self.user, 'RH'))
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertIn('MATRIZ', response.data)
         self.assertIn('Ibiporã (Matriz)', response.data)
+        self.assertIn('Paranaguá', response.data)
+        self.assertNotIn('MATRIZ', response.data)
+        self.assertNotIn('PARANAGUA', response.data)
+
+        filtrado = self.client.get(
+            '/api/rh/quadro/',
+            {'filial': 'Ibiporã (Matriz)', 'ativo': 'true'},
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(filtrado.status_code, 200, filtrado.data)
+        nomes = [item['nomeCompleto'] for item in filtrado.data['results']]
+        self.assertIn('Da Matriz', nomes)
 
     def test_backfill_ativo_so_ultimo_lote_limpa_quadro(self):
         """Ativo na base viva = só quem está no último lote; quadro legado zera."""

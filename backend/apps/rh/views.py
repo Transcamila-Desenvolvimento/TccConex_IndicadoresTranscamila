@@ -1062,7 +1062,8 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
                 filtro |= Q(cpf__icontains=digitos)
             qs = qs.filter(filtro)
         if filial:
-            qs = qs.filter(filial__iexact=filial)
+            from .utils import filiais_equivalentes
+            qs = qs.filter(filial__in=filiais_equivalentes(filial))
         if ativo in ('true', '1', 'ativo'):
             qs = qs.filter(ativo=True)
         elif ativo in ('false', '0', 'inativo'):
@@ -1097,16 +1098,21 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def filiais(self, request):
-        """Filiais distintas da base viva (ex.: MATRIZ do Excel), não só FILIAIS_QUADRO."""
+        """Lista canônica: oficiais presentes na base (aliases Excel → FILIAIS_QUADRO)."""
+        from .utils import normalizar_filial_rh
+
         no_banco = (
             Colaborador.objects.exclude(filial__isnull=True)
             .exclude(filial='')
             .values_list('filial', flat=True)
             .distinct()
         )
-        # Cadastro manual continua com as opções oficiais; o filtro precisa das reais.
-        uniao = sorted({*FILIAIS_QUADRO, *no_banco}, key=lambda nome: nome.casefold())
-        return Response(uniao)
+        canonicas = {normalizar_filial_rh(nome) for nome in no_banco if nome}
+        # Mantém só nomes oficiais no filtro (evita MATRIZ + Ibiporã juntos).
+        presentes = [f for f in FILIAIS_QUADRO if f in canonicas]
+        if not presentes:
+            return Response(list(FILIAIS_QUADRO))
+        return Response(presentes)
 
     def _definir_ativo(self, request, ativo_flag):
         funcionario = self.get_object()

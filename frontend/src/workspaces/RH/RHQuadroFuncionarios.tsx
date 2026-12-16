@@ -16,8 +16,13 @@ import type { FuncionarioQuadro } from '../../types/domain';
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 function opcoesFilialQuadro(filiaisApi: string[] | undefined, atual?: string) {
+  // Preferência: lista canônica da API; cadastro sempre oferece as oficiais.
   const uniao = new Set<string>([...FILIAIS_QUADRO, ...(filiaisApi ?? [])]);
-  if (atual?.trim()) uniao.add(atual.trim());
+  const atualNorm = (atual || '').trim();
+  if (atualNorm && !(FILIAIS_QUADRO as readonly string[]).includes(atualNorm)) {
+    // Valor legado ainda não normalizado no formulário de edição.
+    uniao.add(atualNorm);
+  }
   return Array.from(uniao).sort((a, b) => a.localeCompare(b, 'pt'));
 }
 
@@ -166,7 +171,7 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const ativar = useAtivarQuadroFuncionarioRH();
   const inativar = useInativarQuadroFuncionarioRH();
   const filiaisQuery = useFiliaisQuadroRH();
-  const filiaisFiltro = opcoesFilialQuadro(filiaisQuery.data);
+  const filiaisFiltro = (filiaisQuery.data?.length ? filiaisQuery.data : [...FILIAIS_QUADRO]);
   const quadroQuery = useQuadroFuncionariosRH({
     search: buscaAplicada || undefined,
     filial: filial || undefined,
