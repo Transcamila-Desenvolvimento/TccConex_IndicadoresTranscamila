@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { DEPARTAMENTOS_QUADRO, FILIAIS_QUADRO } from '../../constants/filiais';
+import { DEPARTAMENTOS_QUADRO } from '../../constants/filiais';
 import QueryDataPanel from '../../components/QueryDataPanel';
 import { useAsyncQueryState } from '../../hooks/useAsyncQueryState';
 import {
@@ -15,9 +15,9 @@ import type { FuncionarioQuadro } from '../../types/domain';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-/** Cadastro manual: oficiais + valores já existentes no import. */
+/** Mesmas filiais do último lote/relatório; inclui o valor atual se for edição legada. */
 function opcoesFilialCadastro(filiaisApi: string[] | undefined, atual?: string) {
-  const uniao = new Set<string>([...FILIAIS_QUADRO, ...(filiaisApi ?? [])]);
+  const uniao = new Set<string>(filiaisApi ?? []);
   if (atual?.trim()) uniao.add(atual.trim());
   return Array.from(uniao).sort((a, b) => a.localeCompare(b, 'pt'));
 }

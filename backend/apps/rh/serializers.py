@@ -85,16 +85,27 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
         filial = (value or '').strip()
         if not filial:
             raise serializers.ValidationError('Informe a filial.')
-        # Oficiais do cadastro manual + valores já existentes no import/relatório.
-        existentes = set(
+        # Valores do último lote (como no relatório) + já gravados + oficiais legados.
+        from .models import LoteMovimentacaoRH, MovimentacaoColaborador
+
+        permitidas = set(FILIAIS_QUADRO)
+        permitidas.update(
             Colaborador.objects.exclude(filial__isnull=True)
             .exclude(filial='')
             .values_list('filial', flat=True)
             .distinct()
         )
+        atual = LoteMovimentacaoRH.objects.order_by('-ano', '-mes').first()
+        if atual:
+            permitidas.update(
+                MovimentacaoColaborador.objects.filter(lote=atual)
+                .exclude(filial__isnull=True)
+                .exclude(filial='')
+                .values_list('filial', flat=True)
+                .distinct()
+            )
         if self.instance is not None and self.instance.filial:
-            existentes.add(self.instance.filial)
-        permitidas = set(FILIAIS_QUADRO) | existentes
+            permitidas.add(self.instance.filial)
         if filial not in permitidas:
             raise serializers.ValidationError('Filial inválida.')
         return filial
