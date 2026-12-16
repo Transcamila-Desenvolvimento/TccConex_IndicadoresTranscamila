@@ -36,6 +36,12 @@ const TABS: { id: MovTab; label: string }[] = [
 
 const PAGE_SIZE = 10;
 
+function formatCpf(value?: string) {
+  const digits = (value || '').replace(/\D/g, '');
+  if (digits.length !== 11) return value || '—';
+  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+}
+
 type AtivosSortField = 'idade' | 'tempoEmpresa' | 'admissao' | 'salario';
 
 function nextAtivosOrdering(field: AtivosSortField, current: RHMovimentacaoOrdering | undefined): RHMovimentacaoOrdering {
@@ -355,7 +361,7 @@ const RHMovimentacoes: React.FC = () => {
           aria-selected={mainView === 'quadro'}
           onClick={() => setView('quadro')}
         >
-          Quadro (agora)
+          Quadro de ativos
         </button>
         <button
           type="button"
@@ -564,48 +570,48 @@ const RHMovimentacoes: React.FC = () => {
                   refreshingMessage="Atualizando colaboradores..."
                   errorMessage="Não foi possível carregar os colaboradores ativos. Tente novamente."
                 >
-                  <div className="erp-card reports-table-card">
+                  <div className="erp-card reports-table-card comercial-propostas-card rh-mov-table-card">
                     <div className="table-container">
-                      <table className="erp-table reports-table">
+                      <table className="erp-table reports-table comercial-browse-table rh-mov-table rh-mov-table--ativos">
                         <thead>
                           <tr>
-                            <th>Funcionário</th>
-                            <th>CPF</th>
-                            <th>Cargo</th>
-                            <th>Categoria</th>
-                            <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('idade')}>
+                            <th className="col-func">Funcionário</th>
+                            <th className="col-cpf">CPF</th>
+                            <th className="col-cargo">Cargo</th>
+                            <th className="col-cat">Categoria</th>
+                            <th className="col-idade" style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('idade')}>
                               Idade <SortIcon field="idade" ordering={ativosOrdering} />
                             </th>
-                            <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('tempoEmpresa')}>
+                            <th className="col-tempo" style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('tempoEmpresa')}>
                               Tempo Empresa <SortIcon field="tempoEmpresa" ordering={ativosOrdering} />
                             </th>
-                            <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('admissao')}>
+                            <th className="col-data" style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('admissao')}>
                               Admissão <SortIcon field="admissao" ordering={ativosOrdering} />
                             </th>
-                            <th className="num" style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('salario')}>
+                            <th className="col-salario num" style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleAtivosSort('salario')}>
                               Salário <SortIcon field="salario" ordering={ativosOrdering} />
                             </th>
                           </tr>
                         </thead>
                         <tbody>
                           {ativosQueryState.canShowEmpty && ativosRows.length === 0 ? (
-                            <tr><td colSpan={8} style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontStyle: 'italic' }}>Nenhum colaborador ativo encontrado.</td></tr>
+                            <tr><td colSpan={8} className="comercial-browse-empty">Nenhum colaborador ativo encontrado.</td></tr>
                           ) : (
                             ativosRows.map((c) => (
                               <tr key={c.id}>
-                                <td>
-                                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                <td className="col-func">
+                                  <div className="rh-mov-func-cell">
                                     <strong>{c.nome}</strong>
-                                    <span style={{ fontSize: '11px', color: '#94a3b8' }}>{c.filial}</span>
+                                    <span>{c.filial}</span>
                                   </div>
                                 </td>
-                                <td>{c.cpf}</td>
-                                <td>{c.funcao || '—'}</td>
-                                <td><CategoriaBadge categoria={c.categoria} /></td>
-                                <td>{c.idadeStr}</td>
-                                <td>{c.tempoEmpresaStr}</td>
-                                <td>{c.dataAdmissao}</td>
-                                <td className="num"><SalaryValue value={c.salario} hidden={!showSalaries} /></td>
+                                <td className="col-cpf">{formatCpf(c.cpf)}</td>
+                                <td className="col-cargo">{c.funcao || '—'}</td>
+                                <td className="col-cat"><CategoriaBadge categoria={c.categoria} /></td>
+                                <td className="col-idade">{c.idadeStr}</td>
+                                <td className="col-tempo">{c.tempoEmpresaStr}</td>
+                                <td className="col-data">{c.dataAdmissao}</td>
+                                <td className="col-salario num"><SalaryValue value={c.salario} hidden={!showSalaries} /></td>
                               </tr>
                             ))
                           )}
@@ -635,33 +641,33 @@ const RHMovimentacoes: React.FC = () => {
                     </div>
                   </div>
                 </div>
-                <div className="erp-card reports-table-card">
+                <div className="erp-card reports-table-card comercial-propostas-card rh-mov-table-card">
                   <div className="table-container">
-                    <table className="erp-table reports-table">
+                    <table className="erp-table reports-table comercial-browse-table rh-mov-table rh-mov-table--novos">
                       <thead>
                         <tr>
-                          <th>Funcionário</th>
-                          <th>CPF</th>
-                          <th>Cargo</th>
-                          <th>Admissão</th>
-                          <th className="num">Salário</th>
-                          <th>Categoria</th>
-                          <th>Filial</th>
+                          <th className="col-func">Funcionário</th>
+                          <th className="col-cpf">CPF</th>
+                          <th className="col-cargo">Cargo</th>
+                          <th className="col-data">Admissão</th>
+                          <th className="col-salario num">Salário</th>
+                          <th className="col-cat">Categoria</th>
+                          <th className="col-filial">Filial</th>
                         </tr>
                       </thead>
                       <tbody>
                         {novosRows.length === 0 ? (
-                          <tr><td colSpan={7} style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontStyle: 'italic' }}>Nenhuma nova contratação identificada.</td></tr>
+                          <tr><td colSpan={7} className="comercial-browse-empty">Nenhuma nova contratação identificada.</td></tr>
                         ) : (
                           novosRows.map((c) => (
                             <tr key={c.id}>
-                              <td><strong>{c.nome}</strong></td>
-                              <td>{c.cpf}</td>
-                              <td>{c.funcao || '—'}</td>
-                              <td>{c.dataAdmissao}</td>
-                              <td className="num"><SalaryValue value={c.salario} hidden={!showSalaries} /></td>
-                              <td><CategoriaBadge categoria={c.categoria} /></td>
-                              <td>{c.filial}</td>
+                              <td className="col-func"><strong>{c.nome}</strong></td>
+                              <td className="col-cpf">{formatCpf(c.cpf)}</td>
+                              <td className="col-cargo">{c.funcao || '—'}</td>
+                              <td className="col-data">{c.dataAdmissao}</td>
+                              <td className="col-salario num"><SalaryValue value={c.salario} hidden={!showSalaries} /></td>
+                              <td className="col-cat"><CategoriaBadge categoria={c.categoria} /></td>
+                              <td className="col-filial">{c.filial}</td>
                             </tr>
                           ))
                         )}
@@ -690,33 +696,33 @@ const RHMovimentacoes: React.FC = () => {
                     </div>
                   </div>
                 </div>
-                <div className="erp-card reports-table-card">
+                <div className="erp-card reports-table-card comercial-propostas-card rh-mov-table-card">
                   <div className="table-container">
-                    <table className="erp-table reports-table">
+                    <table className="erp-table reports-table comercial-browse-table rh-mov-table rh-mov-table--novos">
                       <thead>
                         <tr>
-                          <th>Funcionário</th>
-                          <th>CPF</th>
-                          <th>Cargo</th>
-                          <th>Admissão</th>
-                          <th className="num">Salário Antigo</th>
-                          <th>Categoria</th>
-                          <th>Filial</th>
+                          <th className="col-func">Funcionário</th>
+                          <th className="col-cpf">CPF</th>
+                          <th className="col-cargo">Cargo</th>
+                          <th className="col-data">Admissão</th>
+                          <th className="col-salario num">Salário Antigo</th>
+                          <th className="col-cat">Categoria</th>
+                          <th className="col-filial">Filial</th>
                         </tr>
                       </thead>
                       <tbody>
                         {desligadosRows.length === 0 ? (
-                          <tr><td colSpan={7} style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontStyle: 'italic' }}>Nenhum desligamento identificado.</td></tr>
+                          <tr><td colSpan={7} className="comercial-browse-empty">Nenhum desligamento identificado.</td></tr>
                         ) : (
                           desligadosRows.map((c) => (
                             <tr key={c.id}>
-                              <td><strong>{c.nome}</strong></td>
-                              <td>{c.cpf}</td>
-                              <td>{c.funcao || '—'}</td>
-                              <td>{c.dataAdmissao}</td>
-                              <td className="num"><SalaryValue value={c.salario} hidden={!showSalaries} /></td>
-                              <td><CategoriaBadge categoria={c.categoria} /></td>
-                              <td>{c.filial}</td>
+                              <td className="col-func"><strong>{c.nome}</strong></td>
+                              <td className="col-cpf">{formatCpf(c.cpf)}</td>
+                              <td className="col-cargo">{c.funcao || '—'}</td>
+                              <td className="col-data">{c.dataAdmissao}</td>
+                              <td className="col-salario num"><SalaryValue value={c.salario} hidden={!showSalaries} /></td>
+                              <td className="col-cat"><CategoriaBadge categoria={c.categoria} /></td>
+                              <td className="col-filial">{c.filial}</td>
                             </tr>
                           ))
                         )}
@@ -745,36 +751,36 @@ const RHMovimentacoes: React.FC = () => {
                     </div>
                   </div>
                 </div>
-                <div className="erp-card reports-table-card">
+                <div className="erp-card reports-table-card comercial-propostas-card rh-mov-table-card">
                   <div className="table-container">
-                    <table className="erp-table reports-table">
+                    <table className="erp-table reports-table comercial-browse-table rh-mov-table rh-mov-table--alteracoes">
                       <thead>
                         <tr>
-                          <th>Funcionário</th>
-                          <th>Alteração</th>
-                          <th>Anterior</th>
-                          <th>Atual</th>
-                          <th>Data</th>
-                          <th>Justificativa</th>
+                          <th className="col-func">Funcionário</th>
+                          <th className="col-tipo">Alteração</th>
+                          <th className="col-valor">Anterior</th>
+                          <th className="col-valor">Atual</th>
+                          <th className="col-data">Data</th>
+                          <th className="col-just">Justificativa</th>
                         </tr>
                       </thead>
                       <tbody>
                         {alteracoesRows.length === 0 ? (
-                          <tr><td colSpan={6} style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontStyle: 'italic' }}>Nenhuma alteração detectada.</td></tr>
+                          <tr><td colSpan={6} className="comercial-browse-empty">Nenhuma alteração detectada.</td></tr>
                         ) : (
                           alteracoesRows.map((a) => (
                             <tr key={a.id}>
-                              <td>
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <td className="col-func">
+                                <div className="rh-mov-func-cell">
                                   <strong>{a.nome}</strong>
-                                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>{a.cpf}</span>
+                                  <span>{formatCpf(a.cpf)}</span>
                                 </div>
                               </td>
-                              <td><TipoBadge tipo={a.tipo} label={a.tipoDisplay} /></td>
-                              <td>{a.valorAnterior || '—'}</td>
-                              <td>{a.valorAtual || '—'}</td>
-                              <td>{String(selectedMonth).padStart(2, '0')}/{selectedYear}</td>
-                              <td><JustificativaCell alteracao={a} /></td>
+                              <td className="col-tipo"><TipoBadge tipo={a.tipo} label={a.tipoDisplay} /></td>
+                              <td className="col-valor">{a.valorAnterior || '—'}</td>
+                              <td className="col-valor">{a.valorAtual || '—'}</td>
+                              <td className="col-data">{String(selectedMonth).padStart(2, '0')}/{selectedYear}</td>
+                              <td className="col-just"><JustificativaCell alteracao={a} /></td>
                             </tr>
                           ))
                         )}
