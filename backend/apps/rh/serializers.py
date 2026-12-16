@@ -13,6 +13,7 @@ from .models import (
     PastaMatrizRH,
 )
 from apps.accounts.constants import DEPARTAMENTOS_QUADRO, FILIAIS_QUADRO
+from apps.accounts.cpf import cpf_valido
 from .import_service import clean_cpf
 from .pj_sync_service import (
     pj_ativo_na_competencia,
@@ -49,6 +50,8 @@ class ColaboradorSerializer(serializers.ModelSerializer):
         cpf = clean_cpf(value)
         if not cpf:
             raise serializers.ValidationError('Informe um CPF com 11 dígitos.')
+        if not cpf_valido(cpf):
+            raise serializers.ValidationError('CPF inválido.')
         duplicado = Colaborador.objects.filter(cpf=cpf)
         if self.instance is not None:
             duplicado = duplicado.exclude(pk=self.instance.pk)
@@ -114,6 +117,8 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
         cpf = clean_cpf(value)
         if not cpf:
             raise serializers.ValidationError('Informe um CPF com 11 dígitos.')
+        if not cpf_valido(cpf):
+            raise serializers.ValidationError('CPF inválido.')
         duplicado = Colaborador.objects.filter(cpf=cpf)
         if self.instance is not None:
             duplicado = duplicado.exclude(pk=self.instance.pk)
