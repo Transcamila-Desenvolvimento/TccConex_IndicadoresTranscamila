@@ -1258,6 +1258,21 @@ class QuadroFuncionariosTests(TestCase):
         lote = LoteMovimentacaoRH.objects.get(mes=3, ano=2026)
         self.assertTrue(lote.colaboradores.filter(cpf='77766655544').exists())
 
+    def test_filiais_quadro_inclui_valores_do_banco(self):
+        """Filtro de filial lista oficiais + nomes vindos do import (ex.: MATRIZ)."""
+        Colaborador.objects.create(
+            cpf='44444444444',
+            matricula='44444444',
+            nome_completo='Da Matriz',
+            filial='MATRIZ',
+            cargo='Auxiliar',
+            ativo=True,
+        )
+        response = self.client.get('/api/rh/quadro/filiais/', **auth_headers(self.user, 'RH'))
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIn('MATRIZ', response.data)
+        self.assertIn('Ibiporã (Matriz)', response.data)
+
     def test_backfill_ativo_so_ultimo_lote_limpa_quadro(self):
         """Ativo na base viva = só quem está no último lote; quadro legado zera."""
         from apps.rh.colaborador_service import backfill_ativo_do_ultimo_lote

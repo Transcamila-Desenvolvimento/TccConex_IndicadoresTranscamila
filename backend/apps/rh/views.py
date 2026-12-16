@@ -1097,7 +1097,16 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def filiais(self, request):
-        return Response(list(FILIAIS_QUADRO))
+        """Filiais distintas da base viva (ex.: MATRIZ do Excel), não só FILIAIS_QUADRO."""
+        no_banco = (
+            Colaborador.objects.exclude(filial__isnull=True)
+            .exclude(filial='')
+            .values_list('filial', flat=True)
+            .distinct()
+        )
+        # Cadastro manual continua com as opções oficiais; o filtro precisa das reais.
+        uniao = sorted({*FILIAIS_QUADRO, *no_banco}, key=lambda nome: nome.casefold())
+        return Response(uniao)
 
     def _definir_ativo(self, request, ativo_flag):
         funcionario = self.get_object()

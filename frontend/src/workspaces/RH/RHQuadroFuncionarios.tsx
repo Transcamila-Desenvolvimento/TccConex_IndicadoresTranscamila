@@ -7,12 +7,19 @@ import {
   useAtivarQuadroFuncionarioRH,
   useAtualizarQuadroFuncionarioRH,
   useCadastrarQuadroFuncionarioRH,
+  useFiliaisQuadroRH,
   useInativarQuadroFuncionarioRH,
   useQuadroFuncionariosRH,
 } from '../../hooks/useRH';
 import type { FuncionarioQuadro } from '../../types/domain';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+function opcoesFilialQuadro(filiaisApi: string[] | undefined, atual?: string) {
+  const uniao = new Set<string>([...FILIAIS_QUADRO, ...(filiaisApi ?? [])]);
+  if (atual?.trim()) uniao.add(atual.trim());
+  return Array.from(uniao).sort((a, b) => a.localeCompare(b, 'pt'));
+}
 
 function formatCpf(value?: string) {
   const digits = (value || '').replace(/\D/g, '');
@@ -33,6 +40,7 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
 }) {
   const cadastrar = useCadastrarQuadroFuncionarioRH();
   const atualizar = useAtualizarQuadroFuncionarioRH();
+  const filiaisQuery = useFiliaisQuadroRH();
   const salvando = cadastrar.isPending || atualizar.isPending;
   const [nome, setNome] = useState(funcionario?.nomeCompleto ?? '');
   const [cpf, setCpf] = useState(funcionario ? formatCpf(funcionario.cpf) : '');
@@ -43,6 +51,7 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
   const [demissao, setDemissao] = useState(funcionario?.dataDemissao ?? '');
   const [ativo, setAtivo] = useState(funcionario?.ativo !== false);
   const [erro, setErro] = useState('');
+  const opcoesFilial = opcoesFilialQuadro(filiaisQuery.data, funcionario?.filial);
 
   const enviar = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -97,7 +106,7 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
             <label htmlFor="quadro-filial">Filial</label>
             <select id="quadro-filial" value={filial} onChange={(event) => setFilial(event.target.value)} required>
               <option value="">Selecione</option>
-              {FILIAIS_QUADRO.map((nomeFilial) => <option key={nomeFilial} value={nomeFilial}>{nomeFilial}</option>)}
+              {opcoesFilial.map((nomeFilial) => <option key={nomeFilial} value={nomeFilial}>{nomeFilial}</option>)}
             </select>
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
@@ -156,6 +165,8 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const [formulario, setFormulario] = useState<FuncionarioQuadro | null | 'novo'>(null);
   const ativar = useAtivarQuadroFuncionarioRH();
   const inativar = useInativarQuadroFuncionarioRH();
+  const filiaisQuery = useFiliaisQuadroRH();
+  const filiaisFiltro = opcoesFilialQuadro(filiaisQuery.data);
   const quadroQuery = useQuadroFuncionariosRH({
     search: buscaAplicada || undefined,
     filial: filial || undefined,
@@ -245,7 +256,7 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
             aria-label="Filial"
           >
             <option value="">Todas as filiais</option>
-            {FILIAIS_QUADRO.map((nome) => (
+            {filiaisFiltro.map((nome) => (
               <option key={nome} value={nome}>{nome}</option>
             ))}
           </select>
