@@ -31,7 +31,7 @@ O [mapa](modulos/mapa.md) lista os treze ambientes. Em resumo, o código organiz
 | RH | Movimentações, quadro de funcionários e matriz de documentos |
 | Faturamento | Envio de NF ao cliente, notas de débito e cadastro de cliente desse ambiente |
 | SGQ | Pesquisa de satisfação, documentos, auditorias e SIPOC, por filial |
-| Marketing | Calendário de campanhas |
+| Marketing | Home e Calendário editorial (em construção) |
 | Logística | Configurações gerais, entre elas a meta mensal de faturamento |
 | Frota | Olho vivo, desempenho e usuários motoristas, por filial |
 | Comercial | Clientes, frete, propostas e validação de clientes |

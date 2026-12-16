@@ -590,16 +590,16 @@ const DashboardLayout: React.FC = () => {
         show: selectedEnvironment === 'Marketing' && canAba('Marketing', 'home')
       },
       {
-        title: "Calendario Transcamila",
-        path: "Marketing / Calendario Transcamila",
+        title: "Calendário editorial",
+        path: "Marketing / Calendário editorial",
         icon: (
           <svg className="search-item-icon" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
             <rect x="3" y="4" width="18" height="18" rx="2" />
             <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
         ),
-        action: () => navigate('/marketing/campanhas'),
-        show: selectedEnvironment === 'Marketing' && canAba('Marketing', 'campanhas')
+        action: () => navigate('/marketing/calendario-editorial'),
+        show: selectedEnvironment === 'Marketing' && canAba('Marketing', 'calendario-editorial')
       },
       {
         title: "Home Logística",
@@ -857,7 +857,8 @@ const DashboardLayout: React.FC = () => {
     if (path.startsWith('/comercial/validacao-clientes')) return `${env} / Validação clientes`;
     if (path.startsWith('/comercial')) return env;
     if (path.startsWith('/agente-camilo')) return env;
-    if (path.startsWith('/marketing/campanhas')) return `${env} / Calendario Transcamila`;
+    if (path.startsWith('/marketing/calendario-editorial')) return `${env} / Calendário editorial`;
+    if (path.startsWith('/marketing/campanhas')) return `${env} / Calendário editorial`;
     if (path.startsWith('/marketing')) return env;
     if (path.startsWith('/admin/camilo')) return `Administração / Camilo IA`;
     if (path.startsWith('/admin/usuarios')) return `Administração / Controle Geral`;
@@ -1604,15 +1605,15 @@ const DashboardLayout: React.FC = () => {
                   </div>
                 </Link>
                 )}
-                {canAba('Marketing', 'campanhas') && (
+                {canAba('Marketing', 'calendario-editorial') && (
                 <Link
-                  to="/marketing/campanhas"
-                  className={`nav-btn ${isRouteActive('/marketing/campanhas') ? 'active' : ''}`}
-                  data-tooltip="Calendario Transcamila"
+                  to="/marketing/calendario-editorial"
+                  className={`nav-btn ${isRouteActive('/marketing/calendario-editorial') ? 'active' : ''}`}
+                  data-tooltip="Calendário editorial"
                 >
                   <div className="nav-btn-left">
                     <NavIcon name="calendar3" />
-                    <span className="nav-text">Calendario Transcamila</span>
+                    <span className="nav-text">Calendário editorial</span>
                   </div>
                 </Link>
                 )}

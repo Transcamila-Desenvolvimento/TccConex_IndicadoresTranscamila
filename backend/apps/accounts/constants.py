@@ -89,7 +89,7 @@ ABAS_POR_AMBIENTE = {
         'auditorias-categorias',
         'sipoc',
     }),
-    'Marketing': frozenset({'home', 'campanhas'}),
+    'Marketing': frozenset({'home', 'calendario-editorial'}),
     'Logística': frozenset({'home', 'configuracoes'}),
     'Frota': frozenset({
         'home',
@@ -144,11 +144,7 @@ FUNCOES_POR_AMBIENTE = {
         'gerenciar-categorias',
         'gerenciar-tipos-resposta',
     }),
-    'Marketing': frozenset({
-        'criar-campanhas',
-        'editar-campanhas',
-        'excluir-campanhas',
-    }),
+    'Marketing': frozenset(),
     'Frota': frozenset({
         'responder-olho-vivo',
         'criar-usuarios-motorista',

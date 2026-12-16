@@ -1,14 +1,13 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import MarketingHomeWeekCalendar from './MarketingHomeWeekCalendar';
 
 const QUICK_LINKS = [
   {
-    title: 'Calendario Transcamila',
-    description: 'Calendário editorial e fluxo de produção de conteúdo para Instagram, Transcamila News e demais canais.',
-    path: '/marketing/campanhas',
-    badge: 'Conteúdo',
+    title: 'Calendário editorial',
+    description: 'Planejamento editorial de conteúdo. Em construção.',
+    path: '/marketing/calendario-editorial',
+    badge: 'Novo',
     icon: (
       <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -29,8 +28,6 @@ const MarketingHome: React.FC = () => {
         <h2>Olá, {firstName}!</h2>
         <p>Bem-vindo ao ambiente de Marketing da Transcamila.</p>
       </div>
-
-      <MarketingHomeWeekCalendar />
 
       <div className="quick-access-bar" style={{ marginTop: '24px' }}>
         <h3 className="quick-access-title">Acesso rápido</h3>
@@ -59,7 +56,6 @@ const MarketingHome: React.FC = () => {
           </button>
         ))}
       </div>
-
     </section>
   );
 };
