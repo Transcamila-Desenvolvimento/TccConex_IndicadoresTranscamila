@@ -84,16 +84,16 @@ const ImportarLoteModal: React.FC<ImportarLoteModalProps> = ({ onClose }) => {
               style={{
                 marginBottom: '16px',
                 padding: '12px 14px',
-                backgroundColor: '#fffbeb',
+                backgroundColor: '#eff6ff',
                 borderRadius: '8px',
-                border: '1px solid #fcd34d',
+                border: '1px solid #bfdbfe',
                 display: 'flex',
                 gap: '10px',
                 alignItems: 'flex-start',
               }}
             >
-              <i className="bi bi-exclamation-triangle-fill" style={{ color: '#d97706', fontSize: '16px', marginTop: '1px' }} aria-hidden />
-              <p style={{ margin: 0, fontSize: '12px', color: '#92400e', lineHeight: 1.45 }}>
+              <i className="bi bi-info-circle-fill" style={{ color: '#0076ce', fontSize: '16px', marginTop: '1px' }} aria-hidden />
+              <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: 1.45 }}>
                 Se a planilha contiver um mês/ano que <strong>já possui dados importados</strong>, esses períodos serão
                 <strong> substituídos</strong>. Confira os meses da planilha antes de processar para evitar sobrescrever dados por engano.
               </p>
