@@ -281,10 +281,10 @@ const RHMovimentacoes: React.FC = () => {
   return (
     <div className="rh-mov-page">
       <header className="view-header rh-mov-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: '6px', height: '22px', backgroundColor: '#118CC4' }} />
-          <h1 className="view-page-title">Colaboradores e Movimentações</h1>
-        </div>
+        <h1 className="view-page-title rh-mov-titulo">
+          <span className="rh-mov-titulo-marca" aria-hidden="true" />
+          Colaboradores e Movimentações
+        </h1>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
           <button
             type="button"
