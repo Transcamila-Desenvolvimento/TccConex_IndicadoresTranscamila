@@ -40,7 +40,7 @@ Prefixo `/api/frota/`. Frota exige filial na sessão. Várias views ainda exigem
 
 `UsuarioMotorista` guarda a senha no próprio model. O login do motorista não é o `POST /api/auth/login/`.
 
-`GET motoristas/elegiveis/` e `GET desempenho/apuracao/` listam motoristas ativos do quadro RH (`Colaborador`), filtrados pela filial da sessão (Ibiporã → `MATRIZ…`; Rondonópolis → `RONDONOPOLIS…`).
+`GET motoristas/elegiveis/` e `GET desempenho/apuracao/` listam colaboradores ativos do quadro RH (`Colaborador`) com departamento `Motoristas`, filtrados pela filial da sessão (Ibiporã → `MATRIZ…`; Rondonópolis → `RONDONOPOLIS…`).
 
 ## Logística { #api-logistica }
 

@@ -25,7 +25,8 @@ def _motorista_quadro(**kwargs):
         'matricula': '00000000',
         'ativo': True,
         'desconsiderado': False,
-        'categoria': 'MOTORISTA',
+        'categoria': 'OPERACIONAL',
+        'departamento': 'Motoristas',
         'cargo': 'MOTORISTA',
         'filial': 'MATRIZ',
     }
@@ -107,6 +108,21 @@ class UsuariosMotoristaTests(TestCase):
         response = self.client.get('/api/frota/motoristas/elegiveis/', **HEADERS_RDN)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual([item['nomeCompleto'] for item in response.data], ['PEDRO DE RONDON'])
+
+    def test_elegiveis_depende_do_departamento_nao_do_cargo(self):
+        _motorista_quadro(
+            nome_completo='CARGO MOTORISTA SEM DEPT',
+            cpf='44455566677',
+            filial='MATRIZ',
+            cargo='MOTORISTA TRUCK I',
+            categoria='MOTORISTA',
+            departamento='OPERACIONAL',
+        )
+        response = self.client.get('/api/frota/motoristas/elegiveis/', **HEADERS)
+        self.assertEqual(response.status_code, 200, response.data)
+        nomes = [item['nomeCompleto'] for item in response.data]
+        self.assertIn('ADALTO GOMES DE LIMA', nomes)
+        self.assertNotIn('CARGO MOTORISTA SEM DEPT', nomes)
 
     def test_cadastra_com_senha_definida_e_nao_repete_o_motorista(self):
         criado = self.client.post(
