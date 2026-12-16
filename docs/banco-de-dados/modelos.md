@@ -216,7 +216,7 @@ Há duas classes `Colaborador`: `rh.Colaborador` e `compras.Colaborador`. São t
 
 `ItemRespostaOlhoVivo`: `resposta` (`CASCADE`), `comportamento`, `recorrencia`. Único por `resposta` + `comportamento`.
 
-`UsuarioMotorista`: `funcionario` (`OneToOneField`), `username` único, `password`, `criado_em`, `criado_por` (`ForeignKey`). A senha fica neste model, separada de `CustomUser`.
+`UsuarioMotorista`: `funcionario` (`OneToOneField` → `rh.FuncionarioQuadro`), `username` único, `password`, `criado_em`, `criado_por` (`ForeignKey`). A senha fica neste model, separada de `CustomUser`. A lista elegível e a apuração vêm do `Colaborador` ativo (motorista + filial do quadro); o espelho em `FuncionarioQuadro` é sincronizado por CPF.
 
 `ParametroBonificacao`: `nota_inicial` padrão 100, `valor_bonus` padrão 500, `limitar_por_grupo`.
 

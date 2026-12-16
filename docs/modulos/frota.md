@@ -4,6 +4,17 @@ A Frota registra o olho vivo na estrada, a gestão de desempenho (ocorrências, 
 
 Ambiente `Frota`, código `09`. Exige filial na sessão. Filiais usadas: Ibiporã e Rondonópolis. App Django: `frota`. Várias views exigem também a aba.
 
+## Motoristas do quadro de ativos (RH)
+
+Ocorrências/bonificação e cadastro de usuários do app puxam motoristas **ativos** do `Colaborador` (quadro vivo do RH), não do legado `FuncionarioQuadro.ativo` isolado.
+
+| Sessão Frota | Filiais do quadro RH consideradas |
+|---|---|
+| Ibiporã (Matriz) | `MATRIZ` e equivalentes (ex.: Ibiporã) |
+| Rondonópolis | `RONDONOPOLIS…` (ex.: `RONDONOPOLIS 05`) |
+
+Motorista = `categoria=MOTORISTA`, ou departamento `Motoristas`, ou cargo com MOTORISTA/CONDUTOR/CARRETEIRO. O sistema espelha esses registros em `FuncionarioQuadro` (por CPF) para manter as FKs de `UsuarioMotorista` e `OcorrenciaDesempenho`.
+
 O login do motorista é `POST /api/frota/motoristas/login/`, com `AllowAny`. Não é o `POST /api/auth/login/`. `UsuarioMotorista` guarda a senha no próprio model.
 
 ## Telas
