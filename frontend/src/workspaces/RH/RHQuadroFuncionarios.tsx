@@ -15,14 +15,10 @@ import type { FuncionarioQuadro } from '../../types/domain';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-function opcoesFilialQuadro(filiaisApi: string[] | undefined, atual?: string) {
-  // Preferência: lista canônica da API; cadastro sempre oferece as oficiais.
+/** Cadastro manual: oficiais + valores já existentes no import. */
+function opcoesFilialCadastro(filiaisApi: string[] | undefined, atual?: string) {
   const uniao = new Set<string>([...FILIAIS_QUADRO, ...(filiaisApi ?? [])]);
-  const atualNorm = (atual || '').trim();
-  if (atualNorm && !(FILIAIS_QUADRO as readonly string[]).includes(atualNorm)) {
-    // Valor legado ainda não normalizado no formulário de edição.
-    uniao.add(atualNorm);
-  }
+  if (atual?.trim()) uniao.add(atual.trim());
   return Array.from(uniao).sort((a, b) => a.localeCompare(b, 'pt'));
 }
 
@@ -56,7 +52,7 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
   const [demissao, setDemissao] = useState(funcionario?.dataDemissao ?? '');
   const [ativo, setAtivo] = useState(funcionario?.ativo !== false);
   const [erro, setErro] = useState('');
-  const opcoesFilial = opcoesFilialQuadro(filiaisQuery.data, funcionario?.filial);
+  const opcoesFilial = opcoesFilialCadastro(filiaisQuery.data, funcionario?.filial);
 
   const enviar = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -171,7 +167,8 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const ativar = useAtivarQuadroFuncionarioRH();
   const inativar = useInativarQuadroFuncionarioRH();
   const filiaisQuery = useFiliaisQuadroRH();
-  const filiaisFiltro = (filiaisQuery.data?.length ? filiaisQuery.data : [...FILIAIS_QUADRO]);
+  // Filtro = exatamente como no relatório/Excel (sem nomes canônicos misturados).
+  const filiaisFiltro = filiaisQuery.data ?? [];
   const quadroQuery = useQuadroFuncionariosRH({
     search: buscaAplicada || undefined,
     filial: filial || undefined,

@@ -12,7 +12,6 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from apps.accounts.constants import FILIAIS_QUADRO
 from apps.accounts.mixins import ModuleScopedViewMixin
 from apps.audit.services import record_audit
 
@@ -1062,8 +1061,7 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
                 filtro |= Q(cpf__icontains=digitos)
             qs = qs.filter(filtro)
         if filial:
-            from .utils import filiais_equivalentes
-            qs = qs.filter(filial__in=filiais_equivalentes(filial))
+            qs = qs.filter(filial__iexact=filial)
         if ativo in ('true', '1', 'ativo'):
             qs = qs.filter(ativo=True)
         elif ativo in ('false', '0', 'inativo'):
@@ -1098,21 +1096,30 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def filiais(self, request):
-        """Lista canônica: oficiais presentes na base (aliases Excel → FILIAIS_QUADRO)."""
-        from .utils import normalizar_filial_rh
+        """Filiais exatamente como no último lote importado (MATRIZ, RONDONOPOLIS 05…)."""
+        from .models import LoteMovimentacaoRH, MovimentacaoColaborador
 
+        atual = LoteMovimentacaoRH.objects.order_by('-ano', '-mes').first()
+        if atual:
+            no_lote = (
+                MovimentacaoColaborador.objects.filter(lote=atual)
+                .exclude(filial__isnull=True)
+                .exclude(filial='')
+                .values_list('filial', flat=True)
+                .distinct()
+                .order_by('filial')
+            )
+            return Response(list(no_lote))
+        # Sem lote: fallback nos ativos da base viva, sem misturar nomes canônicos.
         no_banco = (
-            Colaborador.objects.exclude(filial__isnull=True)
+            Colaborador.objects.filter(ativo=True)
+            .exclude(filial__isnull=True)
             .exclude(filial='')
             .values_list('filial', flat=True)
             .distinct()
+            .order_by('filial')
         )
-        canonicas = {normalizar_filial_rh(nome) for nome in no_banco if nome}
-        # Mantém só nomes oficiais no filtro (evita MATRIZ + Ibiporã juntos).
-        presentes = [f for f in FILIAIS_QUADRO if f in canonicas]
-        if not presentes:
-            return Response(list(FILIAIS_QUADRO))
-        return Response(presentes)
+        return Response(list(no_banco))
 
     def _definir_ativo(self, request, ativo_flag):
         funcionario = self.get_object()

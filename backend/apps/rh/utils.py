@@ -1,71 +1,7 @@
 import re
 import unicodedata
 
-from apps.accounts.constants import FILIAIS_QUADRO
-
 _AFASTADO_TEMP_TOKEN = 'AFASTADO TEMP'
-
-# Aliases do Excel / legado → nome canônico do quadro.
-_FILIAL_ALIASES = {
-    'matriz': 'Ibiporã (Matriz)',
-    'ibipora': 'Ibiporã (Matriz)',
-    'ibipora (matriz)': 'Ibiporã (Matriz)',
-    'ibipora matriz': 'Ibiporã (Matriz)',
-    'paranagua': 'Paranaguá',
-    'porto alegre': 'Porto Alegre',
-    'rondonopolis': 'Rondonópolis',
-}
-
-
-def _sem_acento(texto: str) -> str:
-    normalizado = unicodedata.normalize('NFKD', texto)
-    return ''.join(c for c in normalizado if not unicodedata.combining(c))
-
-
-def normalizar_filial_rh(raw: str | None) -> str:
-    """Mapeia variantes do import (MATRIZ, PARANAGUA, RONDONOPOLIS 05…) para FILIAIS_QUADRO."""
-    if raw is None:
-        return ''
-    texto = str(raw).strip()
-    if not texto:
-        return ''
-    for oficial in FILIAIS_QUADRO:
-        if texto.casefold() == oficial.casefold():
-            return oficial
-    chave = _sem_acento(texto).casefold()
-    chave = re.sub(r'\s+\d+$', '', chave).strip()
-    chave = re.sub(r'\s+', ' ', chave)
-    if chave in _FILIAL_ALIASES:
-        return _FILIAL_ALIASES[chave]
-    if 'matriz' in chave or 'ibipora' in chave:
-        return 'Ibiporã (Matriz)'
-    if 'paranagua' in chave:
-        return 'Paranaguá'
-    if 'porto alegre' in chave:
-        return 'Porto Alegre'
-    if 'rondonopolis' in chave:
-        return 'Rondonópolis'
-    return texto
-
-
-def filiais_equivalentes(oficial: str) -> list[str]:
-    """Valores brutos no banco que equivalem ao nome canônico (para filtro)."""
-    alvo = normalizar_filial_rh(oficial)
-    if not alvo:
-        return []
-    from .models import Colaborador
-
-    brutos = (
-        Colaborador.objects.exclude(filial__isnull=True)
-        .exclude(filial='')
-        .values_list('filial', flat=True)
-        .distinct()
-    )
-    equivalentes = {alvo}
-    for bruto in brutos:
-        if normalizar_filial_rh(bruto) == alvo:
-            equivalentes.add(bruto)
-    return list(equivalentes)
 
 
 def _normalizar_situacao_texto(situacao: str | None) -> str:

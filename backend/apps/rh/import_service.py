@@ -17,7 +17,7 @@ from .models import (
     InconsistenciaColaborador,
     CargoMapping,
 )
-from .utils import definir_categoria_colaborador, normalizar_filial_rh
+from .utils import definir_categoria_colaborador
 from .pj_sync_service import sync_todos_pjs
 from .colaborador_service import (
     marcar_ausentes_do_lote_como_inativos,
@@ -272,8 +272,7 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
             nome = str(row[col_nome] or '').strip() if col_nome is not None else ""
             salario = clean_money(row[col_salario]) if col_salario is not None else Decimal('0')
             cargo = str(row[col_cargo] or '').strip() if col_cargo is not None else ""
-            filial_raw = str(row[col_filial] or '').strip() if col_filial is not None else ""
-            filial = normalizar_filial_rh(filial_raw) or filial_raw
+            filial = str(row[col_filial] or '').strip() if col_filial is not None else ""
             situacao = str(row[col_situacao] or '').strip() if col_situacao is not None else ""
             uf = str(row[col_estado] or '').strip() if col_estado is not None else ""
             dt_adm = parse_date(row[col_admissao]) if col_admissao is not None else None
@@ -472,8 +471,7 @@ def import_movimentacao_lote_completo(file_bytes: bytes, user) -> dict:
                 nome = str(row[col_nome] or '').strip() if col_nome is not None else ""
                 salario = clean_money(row[col_salario]) if col_salario is not None else Decimal('0')
                 cargo = str(row[col_cargo] or '').strip() if col_cargo is not None else ""
-                filial_raw = str(row[col_filial] or '').strip() if col_filial is not None else ""
-                filial = normalizar_filial_rh(filial_raw) or filial_raw
+                filial = str(row[col_filial] or '').strip() if col_filial is not None else ""
                 uf = str(row[col_estado] or '').strip() if col_estado is not None else ""
                 dt_adm = parse_date(row[col_admissao]) if col_admissao is not None else None
                 dt_nasc = parse_date(row[col_nasc]) if col_nasc is not None else None
