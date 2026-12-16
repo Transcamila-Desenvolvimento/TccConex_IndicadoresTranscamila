@@ -3,7 +3,6 @@ from rest_framework import serializers
 from decimal import Decimal
 from .models import (
     Colaborador,
-    FuncionarioQuadro,
     LoteMovimentacaoRH,
     MovimentacaoColaborador,
     InconsistenciaColaborador,
@@ -29,19 +28,39 @@ class ColaboradorSerializer(serializers.ModelSerializer):
     nomeLider = serializers.CharField(source='nome_lider', required=False, allow_null=True, allow_blank=True)
     dataNascimento = serializers.DateField(source='data_nascimento', format='%Y-%m-%d', required=False, allow_null=True)
     dataAtualizacao = serializers.DateTimeField(source='data_atualizacao', format='%Y-%m-%d %H:%M:%S', read_only=True)
+    salarioAtual = serializers.DecimalField(
+        source='salario_atual',
+        max_digits=12,
+        decimal_places=2,
+        required=False,
+        allow_null=True,
+    )
 
     class Meta:
         model = Colaborador
         fields = [
-            'id', 'cpf', 'matricula', 'nomeCompleto', 'empresa', 'filial', 
-            'departamento', 'cargo', 'situacao', 'dataAdmissao', 'dataDemissao', 
-            'telefone', 'nomeLider', 'dataNascimento', 'escolaridade', 'sexo', 
-            'regime', 'categoria', 'dataAtualizacao', 'desconsiderado',
+            'id', 'cpf', 'matricula', 'nomeCompleto', 'empresa', 'filial',
+            'departamento', 'cargo', 'situacao', 'dataAdmissao', 'dataDemissao',
+            'telefone', 'nomeLider', 'dataNascimento', 'escolaridade', 'sexo',
+            'regime', 'categoria', 'ativo', 'salarioAtual', 'dataAtualizacao', 'desconsiderado',
         ]
+
+    def validate_cpf(self, value):
+        cpf = clean_cpf(value)
+        if not cpf:
+            raise serializers.ValidationError('Informe um CPF com 11 dígitos.')
+        duplicado = Colaborador.objects.filter(cpf=cpf)
+        if self.instance is not None:
+            duplicado = duplicado.exclude(pk=self.instance.pk)
+        if duplicado.exists():
+            raise serializers.ValidationError('Já existe um colaborador com este CPF.')
+        return cpf
 
 
 class FuncionarioQuadroSerializer(serializers.ModelSerializer):
-    nomeCompleto = serializers.CharField(source='nome', max_length=255)
+    """Compat: mesma forma da API /quadro/, persistindo em Colaborador."""
+
+    nomeCompleto = serializers.CharField(source='nome_completo', max_length=255)
     dataAdmissao = serializers.DateField(source='data_admissao', required=False, allow_null=True)
     dataDemissao = serializers.DateField(source='data_demissao', required=False, allow_null=True)
     filial = serializers.ChoiceField(choices=FILIAIS_QUADRO)
@@ -49,8 +68,11 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
     departamento = serializers.ChoiceField(choices=DEPARTAMENTOS_QUADRO, required=False, allow_blank=True)
 
     class Meta:
-        model = FuncionarioQuadro
-        fields = ['id', 'nomeCompleto', 'cpf', 'filial', 'cargo', 'departamento', 'dataAdmissao', 'dataDemissao', 'ativo']
+        model = Colaborador
+        fields = [
+            'id', 'nomeCompleto', 'cpf', 'filial', 'cargo', 'departamento',
+            'dataAdmissao', 'dataDemissao', 'ativo',
+        ]
         read_only_fields = ['id']
 
     def validate_nomeCompleto(self, value):
@@ -63,7 +85,7 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
         cpf = clean_cpf(value)
         if not cpf:
             raise serializers.ValidationError('Informe um CPF com 11 dígitos.')
-        duplicado = FuncionarioQuadro.objects.filter(cpf=cpf)
+        duplicado = Colaborador.objects.filter(cpf=cpf)
         if self.instance is not None:
             duplicado = duplicado.exclude(pk=self.instance.pk)
         if duplicado.exists():
@@ -76,6 +98,35 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
         if admissao and demissao and demissao < admissao:
             raise serializers.ValidationError({'dataDemissao': 'A demissão não pode ser anterior à admissão.'})
         return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if data.get('departamento') is None:
+            data['departamento'] = ''
+        if data.get('cargo') is None:
+            data['cargo'] = ''
+        if data.get('filial') is None:
+            data['filial'] = ''
+        return data
+
+    def create(self, validated_data):
+        cpf = validated_data['cpf']
+        validated_data.setdefault('matricula', cpf[:8])
+        validated_data.setdefault('situacao', 'Ativo' if validated_data.get('ativo', True) else 'Inativo')
+        validated_data.setdefault('departamento', validated_data.get('departamento') or '')
+        validated_data.setdefault('cargo', validated_data.get('cargo') or '')
+        from .colaborador_service import criar_colaborador
+        usuario = self.context.get('request').user if self.context.get('request') else None
+        return criar_colaborador(validated_data, usuario=usuario)
+
+    def update(self, instance, validated_data):
+        from .colaborador_service import atualizar_colaborador
+        if 'departamento' in validated_data and validated_data['departamento'] is None:
+            validated_data['departamento'] = ''
+        if 'cargo' in validated_data and validated_data['cargo'] is None:
+            validated_data['cargo'] = ''
+        usuario = self.context.get('request').user if self.context.get('request') else None
+        return atualizar_colaborador(instance, validated_data, usuario=usuario)
 
 
 class LoteMovimentacaoRHSerializer(serializers.ModelSerializer):

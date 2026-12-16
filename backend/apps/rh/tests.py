@@ -18,7 +18,7 @@ from apps.rh.models import (
     MovimentacaoColaborador,
     InconsistenciaColaborador,
     Colaborador,
-    FuncionarioQuadro,
+    EventoColaborador,
     ColaboradorPJ,
     ColaboradorPJHistorico,
 )
@@ -1005,19 +1005,21 @@ class QuadroFuncionariosTests(TestCase):
             role_id='2',
             name='Sem quadro',
             environments=['RH'],
-            abas={'RH': ['home', 'movimentacoes']},
+            abas={'RH': ['home']},
         )
         Colaborador.objects.create(
             cpf='99988877766',
             matricula='99988877',
             nome_completo='Colaborador da movimentação',
             filial='Ibiporã (Matriz)',
-            cargo='Analista',
+            cargo='Operador',
             situacao='SITUACAO NORMAL',
+            ativo=False,
         )
 
-    def test_quadro_comeca_vazio_e_nao_le_a_movimentacao(self):
-        response = self.client.get('/api/rh/quadro/', **auth_headers(self.user, 'RH'))
+    def test_quadro_lista_base_viva_filtrada(self):
+        """Quadro opera sobre Colaborador; inativos não aparecem em ?ativo=true."""
+        response = self.client.get('/api/rh/quadro/?ativo=true', **auth_headers(self.user, 'RH'))
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['count'], 0)
         self.assertEqual(response.data['results'], [])
@@ -1042,8 +1044,7 @@ class QuadroFuncionariosTests(TestCase):
         self.assertEqual(criado.data['nomeCompleto'], 'Ana Lima')
         self.assertEqual(criado.data['cpf'], '11122233344')
         self.assertTrue(criado.data['ativo'])
-        self.assertEqual(FuncionarioQuadro.objects.count(), 1)
-        self.assertEqual(Colaborador.objects.filter(cpf='11122233344').count(), 0)
+        self.assertEqual(Colaborador.objects.filter(cpf='11122233344', ativo=True).count(), 1)
 
         lista = self.client.get('/api/rh/quadro/?search=Ana', **headers)
         self.assertEqual(lista.data['count'], 1)
@@ -1199,8 +1200,116 @@ class QuadroFuncionariosTests(TestCase):
         self.assertEqual([item['nomeCompleto'] for item in so_ativos.data['results']], ['Ativo Sem Data'])
 
         so_inativos = self.client.get('/api/rh/quadro/?ativo=false', **headers)
-        self.assertEqual([item['nomeCompleto'] for item in so_inativos.data['results']], ['Inativo Com Admissão'])
+        nomes_inativos = [item['nomeCompleto'] for item in so_inativos.data['results']]
+        self.assertIn('Inativo Com Admissão', nomes_inativos)
+        self.assertNotIn('Ativo Sem Data', nomes_inativos)
 
     def test_sem_a_aba_nao_lista_o_quadro(self):
         response = self.client.get('/api/rh/quadro/', **auth_headers(self.sem_aba, 'RH'))
         self.assertEqual(response.status_code, 403)
+
+    def test_inativar_colaborador_gera_evento_e_fechar_mes(self):
+        headers = auth_headers(self.user, 'RH')
+        colab = Colaborador.objects.create(
+            cpf='77766655544',
+            matricula='77766655',
+            nome_completo='Fechamento Teste',
+            filial='Ibiporã (Matriz)',
+            cargo='Analista',
+            ativo=True,
+            salario_atual=Decimal('3000.00'),
+            data_admissao=date(2022, 1, 10),
+        )
+        inat = self.client.post(
+            f'/api/rh/colaboradores/{colab.pk}/inativar/',
+            {'dataDemissao': '2026-03-15'},
+            format='json',
+            **headers,
+        )
+        self.assertEqual(inat.status_code, 200, inat.data)
+        self.assertFalse(inat.data['ativo'])
+        self.assertEqual(inat.data['dataDemissao'], '2026-03-15')
+        self.assertTrue(
+            EventoColaborador.objects.filter(
+                colaborador_id=colab.pk,
+                tipo=EventoColaborador.TIPO_INATIVACAO,
+            ).exists()
+        )
+
+        # Reativa para entrar no fechamento
+        reat = self.client.post(
+            f'/api/rh/colaboradores/{colab.pk}/reativar/',
+            {'limparDemissao': True},
+            format='json',
+            **headers,
+        )
+        self.assertEqual(reat.status_code, 200, reat.data)
+        self.assertTrue(reat.data['ativo'])
+
+        fechado = self.client.post(
+            '/api/rh/lotes/fechar_mes/',
+            {'mes': 3, 'ano': 2026},
+            format='json',
+            **headers,
+        )
+        self.assertEqual(fechado.status_code, 200, fechado.data)
+        self.assertTrue(fechado.data['success'])
+        self.assertGreaterEqual(fechado.data['total'], 1)
+        lote = LoteMovimentacaoRH.objects.get(mes=3, ano=2026)
+        self.assertTrue(lote.colaboradores.filter(cpf='77766655544').exists())
+
+    def test_backfill_ativo_so_ultimo_lote_limpa_quadro(self):
+        """Ativo na base viva = só quem está no último lote; quadro legado zera."""
+        from apps.rh.colaborador_service import backfill_ativo_do_ultimo_lote
+        from apps.rh.models import FuncionarioQuadro
+
+        FuncionarioQuadro.objects.create(
+            cpf='11111111111',
+            nome='Só no quadro antigo',
+            filial='Ibiporã (Matriz)',
+            cargo='Auxiliar',
+            ativo=True,
+        )
+        legado = Colaborador.objects.create(
+            cpf='11111111111',
+            matricula='11111111',
+            nome_completo='Só no quadro antigo',
+            filial='Ibiporã (Matriz)',
+            cargo='Auxiliar',
+            ativo=True,
+        )
+        antigo = LoteMovimentacaoRH.objects.create(mes=1, ano=2026, usuario=self.user)
+        recente = LoteMovimentacaoRH.objects.create(mes=2, ano=2026, usuario=self.user)
+        MovimentacaoColaborador.objects.create(
+            lote=antigo,
+            filial='Ibiporã (Matriz)',
+            nome='Saiu no mês seguinte',
+            cpf='22222222222',
+            situacao='ATIVO',
+            salario=Decimal('2000.00'),
+        )
+        MovimentacaoColaborador.objects.create(
+            lote=recente,
+            filial='Ibiporã (Matriz)',
+            nome='No último lote',
+            cpf='33333333333',
+            situacao='ATIVO',
+            salario=Decimal('2500.00'),
+        )
+        Colaborador.objects.create(
+            cpf='22222222222',
+            matricula='22222222',
+            nome_completo='Saiu no mês seguinte',
+            filial='Ibiporã (Matriz)',
+            ativo=True,
+        )
+
+        resultado = backfill_ativo_do_ultimo_lote()
+        self.assertEqual(resultado['ativos'], 1)
+        legado.refresh_from_db()
+        self.assertFalse(legado.ativo)
+        self.assertFalse(FuncionarioQuadro.objects.get(cpf='11111111111').ativo)
+        self.assertFalse(Colaborador.objects.get(cpf='22222222222').ativo)
+        ativo = Colaborador.objects.get(cpf='33333333333')
+        self.assertTrue(ativo.ativo)
+        self.assertEqual(ativo.nome_completo, 'No último lote')

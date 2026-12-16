@@ -106,9 +106,11 @@ erDiagram
 
 ## rh
 
-`Colaborador`: `cpf` único, `matricula`, `nome_completo`, `empresa`, `filial`, `departamento`, `cargo`, `situacao`, `data_admissao`, `data_demissao`, `telefone`, `nome_lider`, `data_nascimento`, `escolaridade`, `sexo` (`M` ou `F`), `regime` padrão `CLT`, `categoria`, `data_atualizacao`, `desconsiderado`.
+`Colaborador` (fonte da verdade em tempo real): `cpf` único, `matricula`, `nome_completo`, `empresa`, `filial`, `departamento`, `cargo`, `situacao`, `data_admissao`, `data_demissao`, `telefone`, `nome_lider`, `data_nascimento`, `escolaridade`, `sexo` (`M` ou `F`), `regime` padrão `CLT`, `categoria`, `ativo` (na migração/import = CPFs do último lote), `salario_atual`, `data_atualizacao`, `desconsiderado`.
 
-`FuncionarioQuadro`: `nome`, `cpf` único, `filial`, `cargo`, `departamento`, `data_admissao`, `data_demissao`, `ativo` padrão verdadeiro, `criado_em`.
+`EventoColaborador`: `colaborador` (`CASCADE`), `tipo` (`admissao`/`alteracao`/`inativacao`/`reativacao`/`desligamento`), `data_evento`, `usuario`, `payload_antes`, `payload_depois`, `observacao`.
+
+`FuncionarioQuadro` (legado, migrado para `Colaborador`): `nome`, `cpf` único, `filial`, `cargo`, `departamento`, `data_admissao`, `data_demissao`, `ativo` (zerado na migração SoT), `criado_em`.
 
 `LoteMovimentacaoRH`: `mes`, `ano`, `data_importacao`, `usuario` (`SET_NULL` para `CustomUser`), `arquivo`. Único por `mes` + `ano`.
 

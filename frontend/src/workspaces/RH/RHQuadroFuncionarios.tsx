@@ -139,7 +139,12 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
   );
 }
 
-const RHQuadroFuncionarios: React.FC = () => {
+type RHQuadroFuncionariosProps = {
+  /** Quando true, omite o título de página (uso dentro de Movimentações). */
+  embedded?: boolean;
+};
+
+const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = false }) => {
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [filial, setFilial] = useState('');
@@ -213,12 +218,14 @@ const RHQuadroFuncionarios: React.FC = () => {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <header className="view-header" style={{ display: 'flex', alignItems: 'center', marginBottom: '24px', flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: '6px', height: '22px', backgroundColor: '#118CC4' }} />
-          <h1 className="view-page-title">Quadro de Funcionários</h1>
-        </div>
-      </header>
+      {!embedded && (
+        <header className="view-header" style={{ display: 'flex', alignItems: 'center', marginBottom: '24px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ width: '6px', height: '22px', backgroundColor: '#118CC4' }} />
+            <h1 className="view-page-title">Quadro de Funcionários</h1>
+          </div>
+        </header>
+      )}
 
       <div className="reports-filters-bar" style={{ flexShrink: 0 }}>
         <div className="reports-filter-left">

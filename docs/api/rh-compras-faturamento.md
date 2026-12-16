@@ -21,8 +21,8 @@ Router e tipo lido na view:
 | `movimentacoes/` | `MovimentacaoColaboradorViewSet` | `ReadOnlyModelViewSet` |
 | `pjs/` | `ColaboradorPJViewSet` | `ModelViewSet` |
 | `cargos/` | `CargoMappingViewSet` | `ModelViewSet` |
-| `colaboradores/` | `ColaboradorViewSet` | `ModelViewSet` |
-| `quadro/` | `FuncionarioQuadroViewSet` | `ModelViewSet` |
+| `colaboradores/` | `ColaboradorViewSet` | `ModelViewSet` (base viva SoT; `inativar`/`reativar`) |
+| `quadro/` | `FuncionarioQuadroViewSet` | Proxy sobre `Colaborador` (compat) |
 | `historico-salarial/` | `HistoricoSalarialViewSet` | `ReadOnlyModelViewSet` |
 | `alteracoes/` | `InconsistenciaColaboradorViewSet` | `ModelViewSet` |
 | `documentos/` | `DocumentoRHViewSet` | `ModelViewSet` |
@@ -33,8 +33,9 @@ Ações confirmadas em `LoteMovimentacaoRHViewSet`:
 | Método | Caminho | Efeito |
 |---|---|---|
 | POST | `lotes/prepare_import/` | `mes` e `ano` no corpo. `get_or_create` do lote. Responde 200 |
-| POST | `lotes/importar_arquivo/` | Multipart: `mes`, `ano` e `arquivo`. Sem arquivo, 400 |
+| POST | `lotes/importar_arquivo/` | Multipart: `mes`, `ano` e `arquivo`. Sem arquivo, 400. Sincroniza SoT |
 | POST | `lotes/importar_lote/` | Multipart: `arquivo`. Sem arquivo, 400 |
+| POST | `lotes/fechar_mes/` | `mes`, `ano` (e opcional `sobrescrever`). Snapshot dos `Colaborador` ativos |
 | GET | `lotes/exportar_modelo/` | Planilha `.xlsx` com o cabeçalho do modelo |
 | POST | `lotes/<id>/enviar_email/` | Envio do lote. O corpo está na view |
 

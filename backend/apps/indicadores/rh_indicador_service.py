@@ -212,6 +212,7 @@ def _variacao_percentual(atual, anterior):
 def _empty_summary() -> dict:
     return {
         'totalColaboradores': 0,
+        'ativosAgora': 0,
         'payrollTotal': Decimal('0'),
         'salarioMedio': Decimal('0'),
         'feriasAtual': 0,
@@ -222,6 +223,15 @@ def _empty_summary() -> dict:
         'variacaoPayrollPercentual': None,
         'porCategoriaAtual': _bucket_com_percentual(_bucket_categorias(), 0),
     }
+
+
+def _contar_ativos_agora(filiais_permitidas: list[str] | None = None, filial: str = '') -> int:
+    qs = Colaborador.objects.filter(ativo=True, desconsiderado=False)
+    if filial:
+        qs = qs.filter(filial__iexact=filial)
+    elif filiais_permitidas:
+        qs = qs.filter(filial__in=filiais_permitidas)
+    return qs.count()
 
 
 def listar_filiais_rh() -> list[str]:
@@ -273,9 +283,11 @@ def build_rh_movimentacao_payload(params, filiais_permitidas: list[str] | None =
     }
 
     if not todos_lotes:
+        empty = _empty_summary()
+        empty['ativosAgora'] = _contar_ativos_agora(filiais_permitidas, filial)
         return {
             'meta': {**meta_base, 'periodoInicio': None, 'periodoFim': None},
-            'summary': _empty_summary(),
+            'summary': empty,
             'series': [],
             'movimentacoes': [],
         }
@@ -303,9 +315,11 @@ def build_rh_movimentacao_payload(params, filiais_permitidas: list[str] | None =
         lotes_periodo = lotes_periodo[-JANELA_PADRAO_MESES:]
 
     if not lotes_periodo:
+        empty = _empty_summary()
+        empty['ativosAgora'] = _contar_ativos_agora(filiais_permitidas, filial)
         return {
             'meta': {**meta_base, 'periodoInicio': None, 'periodoFim': None},
-            'summary': _empty_summary(),
+            'summary': empty,
             'series': [],
             'movimentacoes': [],
         }
@@ -406,6 +420,7 @@ def build_rh_movimentacao_payload(params, filiais_permitidas: list[str] | None =
             _variacao_percentual(ultimo['payroll'], primeiro['payroll']) if len(series) > 1 else None
         ),
         'porCategoriaAtual': por_categoria_atual,
+        'ativosAgora': _contar_ativos_agora(filiais_permitidas, filial),
     }
 
     movimentacoes.sort(key=lambda m: (-m['ano'], -m['mes'], m['tipo'], m['nome']))

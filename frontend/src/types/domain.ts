@@ -688,6 +688,8 @@ export interface RHIndicadorLoteOption {
 
 export interface RHIndicadorSummary {
   totalColaboradores: number;
+  /** Headcount da base viva (Colaborador.ativo), independente do lote. */
+  ativosAgora: number;
   payrollTotal: number;
   salarioMedio: number;
   feriasAtual: number;
@@ -1036,6 +1038,8 @@ export interface Colaborador {
   sexo?: string;
   regime: 'CLT' | 'PJ';
   categoria?: 'ADMINISTRATIVO' | 'OPERACIONAL' | 'MOTORISTA';
+  ativo: boolean;
+  salarioAtual?: number | null;
   dataAtualizacao: string;
   desconsiderado: boolean;
 }

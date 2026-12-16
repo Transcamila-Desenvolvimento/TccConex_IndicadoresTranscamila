@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { InconsistenciaColaborador, RHMovimentacaoOrdering } from '../../types/domain';
 import {
   useRHDashboardSummary,
@@ -16,6 +17,7 @@ import CargoMappingModal from './modals/CargoMappingModal';
 import PjsModal from './modals/PjsModal';
 import DesconsideradosModal from './modals/DesconsideradosModal';
 import ExportarRelatorioModal from './modals/ExportarRelatorioModal';
+import RHQuadroFuncionarios from './RHQuadroFuncionarios';
 
 const MONTH_NAMES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -23,6 +25,7 @@ const MONTH_NAMES = [
 ];
 
 type MovTab = 'ativos' | 'novos' | 'desligados' | 'alteracoes';
+type MainView = 'quadro' | 'movimentacao';
 
 const TABS: { id: MovTab; label: string }[] = [
   { id: 'ativos', label: 'Ativos' },
@@ -143,10 +146,14 @@ const JustificativaCell: React.FC<JustificativaCellProps> = ({ alteracao }) => {
 };
 
 const RHMovimentacoes: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const currentYear = useMemo(() => new Date().getFullYear(), []);
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
   const [periodTouched, setPeriodTouched] = useState(false);
+  const [mainView, setMainView] = useState<MainView>(() =>
+    searchParams.get('view') === 'movimentacao' ? 'movimentacao' : 'quadro',
+  );
   const [activeTab, setActiveTab] = useState<MovTab>('ativos');
   const [showSalaries, setShowSalaries] = useState(false);
   const [isActionsOpen, setIsActionsOpen] = useState(false);
@@ -266,12 +273,17 @@ const RHMovimentacoes: React.FC = () => {
     setter(true);
   };
 
+  const setView = (view: MainView) => {
+    setMainView(view);
+    setSearchParams(view === 'quadro' ? {} : { view: 'movimentacao' }, { replace: true });
+  };
+
   return (
     <div className="rh-mov-page">
-      <header className="view-header rh-mov-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexShrink: 0 }}>
+      <header className="view-header rh-mov-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '6px', height: '22px', backgroundColor: '#118CC4' }} />
-          <h1 className="view-page-title">Movimentações de RH</h1>
+          <h1 className="view-page-title">Colaboradores e Movimentações</h1>
         </div>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
           <button
@@ -330,6 +342,36 @@ const RHMovimentacoes: React.FC = () => {
         </div>
       </header>
 
+      <div
+        className="segmented-tabs-container"
+        role="tablist"
+        aria-label="Visão RH"
+        style={{ marginBottom: 16, display: 'inline-flex', width: 'fit-content', maxWidth: '100%' }}
+      >
+        <button
+          type="button"
+          role="tab"
+          className={`segmented-tab-btn${mainView === 'quadro' ? ' active' : ''}`}
+          aria-selected={mainView === 'quadro'}
+          onClick={() => setView('quadro')}
+        >
+          Quadro (agora)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={`segmented-tab-btn${mainView === 'movimentacao' ? ' active' : ''}`}
+          aria-selected={mainView === 'movimentacao'}
+          onClick={() => setView('movimentacao')}
+        >
+          Movimentação do mês
+        </button>
+      </div>
+
+      {mainView === 'quadro' ? (
+        <RHQuadroFuncionarios embedded />
+      ) : (
+      <>
       {/* Meta info bar */}
       <div className="reports-meta-bar">
         <div className="reports-meta-item">
@@ -746,6 +788,8 @@ const RHMovimentacoes: React.FC = () => {
           </>
         ) : null}
       </QueryDataPanel>
+      </>
+      )}
 
       {isImportOpen && (
         <ImportarMovimentacaoModal

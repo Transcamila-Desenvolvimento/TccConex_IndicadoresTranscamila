@@ -40,6 +40,16 @@ function invalidateRHData(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: RH_KEYS.movimentacoes });
   queryClient.invalidateQueries({ queryKey: RH_KEYS.lotes });
   queryClient.invalidateQueries({ queryKey: RH_KEYS.colaboradores });
+  queryClient.invalidateQueries({ queryKey: RH_KEYS.quadro });
+}
+
+export function useFecharMesRH() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { mes: number; ano: number; sobrescrever?: boolean }) =>
+      apiService.fecharMesRH(payload),
+    onSuccess: () => invalidateRHData(queryClient),
+  });
 }
 
 // ─── Lotes / Dashboard ──────────────────────────────────────────────────────
@@ -298,6 +308,7 @@ export function useFiliaisQuadroRH() {
 
 function invalidateQuadro(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: RH_KEYS.quadro });
+  queryClient.invalidateQueries({ queryKey: RH_KEYS.colaboradores });
 }
 
 export function useCadastrarQuadroFuncionarioRH() {

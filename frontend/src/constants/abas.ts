@@ -27,8 +27,9 @@ export const ABA_ITEMS = [
   { module: 'Compras', key: 'home', label: 'Home Compras', path: '/compras' },
 
   { module: 'RH', key: 'home', label: 'Home RH', path: '/rh' },
-  { module: 'RH', key: 'movimentacoes', label: 'Movimentações', path: '/rh/movimentacoes' },
-  { module: 'RH', key: 'quadro-funcionarios', label: 'Quadro de Funcionários', path: '/rh/quadro-funcionarios' },
+  { module: 'RH', key: 'movimentacoes', label: 'Colaboradores', path: '/rh/movimentacoes' },
+  /** Alias de permissão — mesma tela unificada de Colaboradores. */
+  { module: 'RH', key: 'quadro-funcionarios', label: 'Colaboradores (quadro)', path: '/rh/movimentacoes' },
   { module: 'RH', key: 'documentos', label: 'Matriz', path: '/rh/documentos' },
 
   { module: 'SGQ', key: 'home', label: 'Home SGQ', path: '/sgq' },

@@ -19,7 +19,6 @@ from apps.audit.services import record_audit
 from .pagination import RHPagination
 from .models import (
     Colaborador,
-    FuncionarioQuadro,
     LoteMovimentacaoRH,
     MovimentacaoColaborador,
     InconsistenciaColaborador,
@@ -29,6 +28,8 @@ from .models import (
     DocumentoRH,
     PastaMatrizRH,
 )
+from .colaborador_service import inativar_colaborador, reativar_colaborador
+from .lote_fechamento import fechar_mes
 from .serializers import (
     ColaboradorSerializer,
     FuncionarioQuadroSerializer,
@@ -157,6 +158,25 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
             return Response(res, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'])
+    def fechar_mes(self, request):
+        try:
+            mes = int(request.data.get('mes'))
+            ano = int(request.data.get('ano'))
+        except (TypeError, ValueError):
+            return Response({'error': 'Informe mes e ano válidos.'}, status=status.HTTP_400_BAD_REQUEST)
+        sobrescrever = str(request.data.get('sobrescrever', 'true')).lower() not in ('false', '0', 'nao', 'não')
+        try:
+            res = fechar_mes(mes, ano, usuario=request.user, sobrescrever=sobrescrever)
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        record_audit(
+            request.user,
+            'rh.lote.fechado',
+            f'Lote {mes:02d}/{ano} fechado a partir da base viva ({res.get("total")} colaboradores).',
+        )
+        return Response(res, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['get'])
     def exportar_modelo(self, request):
@@ -1006,9 +1026,11 @@ class CargoMappingViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
 
 
 class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
+    """Proxy de compatibilidade: /api/rh/quadro/ opera sobre Colaborador (SoT)."""
+
     permission_module = 'RH'
     serializer_class = FuncionarioQuadroSerializer
-    queryset = FuncionarioQuadro.objects.all()
+    queryset = Colaborador.objects.all()
     pagination_class = RHPagination
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
@@ -1018,7 +1040,8 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         if getattr(user, 'is_admin', False):
             return
         abas = (getattr(user, 'abas', None) or {}).get('RH') or []
-        if abas and 'quadro-funcionarios' not in abas:
+        # Aceita aba quadro OU movimentacoes (rotina unificada)
+        if abas and 'quadro-funcionarios' not in abas and 'movimentacoes' not in abas:
             self.permission_denied(request, message='Sem acesso ao Quadro de Funcionários.')
 
     def get_queryset(self):
@@ -1029,7 +1052,7 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         if search:
             digitos = re.sub(r'\D', '', search)
             filtro = (
-                Q(nome__icontains=search)
+                Q(nome_completo__icontains=search)
                 | Q(cargo__icontains=search)
                 | Q(departamento__icontains=search)
                 | Q(filial__icontains=search)
@@ -1044,14 +1067,14 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
             qs = qs.filter(ativo=True)
         elif ativo in ('false', '0', 'inativo'):
             qs = qs.filter(ativo=False)
-        return qs.order_by('filial', 'nome')
+        return qs.order_by('filial', 'nome_completo')
 
     def perform_create(self, serializer):
         funcionario = serializer.save()
         record_audit(
             self.request.user,
             'rh.quadro.cadastrado',
-            f'Funcionário {funcionario.nome} (CPF: {funcionario.cpf}) cadastrado no quadro.',
+            f'Funcionário {funcionario.nome_completo} (CPF: {funcionario.cpf}) cadastrado no quadro.',
         )
 
     def perform_update(self, serializer):
@@ -1059,11 +1082,11 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         record_audit(
             self.request.user,
             'rh.quadro.editado',
-            f'Funcionário {funcionario.nome} (CPF: {funcionario.cpf}) atualizado no quadro.',
+            f'Funcionário {funcionario.nome_completo} (CPF: {funcionario.cpf}) atualizado no quadro.',
         )
 
     def perform_destroy(self, instance):
-        nome = instance.nome
+        nome = instance.nome_completo
         cpf = instance.cpf
         instance.delete()
         record_audit(
@@ -1076,15 +1099,19 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
     def filiais(self, request):
         return Response(list(FILIAIS_QUADRO))
 
-    def _definir_ativo(self, request, ativo):
+    def _definir_ativo(self, request, ativo_flag):
         funcionario = self.get_object()
-        if funcionario.ativo != ativo:
-            funcionario.ativo = ativo
-            funcionario.save(update_fields=['ativo'])
+        if funcionario.ativo != ativo_flag:
+            if ativo_flag:
+                reativar_colaborador(funcionario, usuario=request.user, limpar_demissao=False)
+            else:
+                inativar_colaborador(funcionario, usuario=request.user, preencher_demissao_se_vazia=False)
+            funcionario.refresh_from_db()
             record_audit(
                 request.user,
-                'rh.quadro.ativado' if ativo else 'rh.quadro.inativado',
-                f'Funcionário {funcionario.nome} (CPF: {funcionario.cpf}) {"ativado" if ativo else "inativado"} no quadro.',
+                'rh.quadro.ativado' if ativo_flag else 'rh.quadro.inativado',
+                f'Funcionário {funcionario.nome_completo} (CPF: {funcionario.cpf}) '
+                f'{"ativado" if ativo_flag else "inativado"} no quadro.',
             )
         return Response(self.get_serializer(funcionario).data)
 
@@ -1101,32 +1128,129 @@ class ColaboradorViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
     permission_module = 'RH'
     serializer_class = ColaboradorSerializer
     queryset = Colaborador.objects.all()
+    pagination_class = RHPagination
+
+    def paginate_queryset(self, queryset):
+        # Listagens legadas (desconsiderados) sem page → lista completa
+        if self.request.query_params.get('desconsiderados') == 'true' and 'page' not in self.request.query_params:
+            return None
+        if 'page' not in self.request.query_params and 'page_size' not in self.request.query_params:
+            if self.request.query_params.get('desconsiderados') == 'true':
+                return None
+        return super().paginate_queryset(queryset)
 
     def get_queryset(self):
         qs = super().get_queryset()
-        search = self.request.query_params.get('search')
+        search = (self.request.query_params.get('search') or '').strip()
         if search:
-            qs = qs.filter(Q(nome_completo__icontains=search) | Q(cpf__icontains=search) | Q(matricula__icontains=search))
-            
+            digitos = re.sub(r'\D', '', search)
+            filtro = (
+                Q(nome_completo__icontains=search)
+                | Q(cpf__icontains=search)
+                | Q(matricula__icontains=search)
+                | Q(cargo__icontains=search)
+                | Q(filial__icontains=search)
+            )
+            if digitos and digitos != search:
+                filtro |= Q(cpf__icontains=digitos)
+            qs = qs.filter(filtro)
+
         desconsiderados_only = self.request.query_params.get('desconsiderados')
         if desconsiderados_only == 'true':
             qs = qs.filter(desconsiderado=True)
-            
-        # Ordenar desconsiderados no topo se for listagem geral
+
+        filial = (self.request.query_params.get('filial') or '').strip()
+        if filial:
+            qs = qs.filter(filial__iexact=filial)
+
+        categoria = (self.request.query_params.get('categoria') or '').strip().upper()
+        if categoria:
+            qs = qs.filter(categoria=categoria)
+
+        ativo = (self.request.query_params.get('ativo') or '').strip().lower()
+        if ativo in ('true', '1', 'ativo'):
+            qs = qs.filter(ativo=True)
+        elif ativo in ('false', '0', 'inativo'):
+            qs = qs.filter(ativo=False)
+
         return qs.order_by('-desconsiderado', 'nome_completo')
+
+    def perform_create(self, serializer):
+        from .colaborador_service import criar_colaborador
+        dados = dict(serializer.validated_data)
+        cpf = dados.get('cpf') or ''
+        dados.setdefault('matricula', cpf[:8] if cpf else 'SEM-MAT')
+        dados.setdefault('ativo', True)
+        colab = criar_colaborador(dados, usuario=self.request.user)
+        serializer.instance = colab
+        record_audit(
+            self.request.user,
+            'rh.colaborador.criado',
+            f'Colaborador {colab.nome_completo} (CPF: {colab.cpf}) criado na base viva.',
+        )
+
+    def perform_update(self, serializer):
+        from .colaborador_service import atualizar_colaborador
+        colab = atualizar_colaborador(
+            serializer.instance,
+            serializer.validated_data,
+            usuario=self.request.user,
+        )
+        serializer.instance = colab
+        record_audit(
+            self.request.user,
+            'rh.colaborador.editado',
+            f'Colaborador {colab.nome_completo} (CPF: {colab.cpf}) atualizado.',
+        )
+
+    @action(detail=True, methods=['post'])
+    def inativar(self, request, pk=None):
+        colab = self.get_object()
+        data_dem = request.data.get('dataDemissao') or request.data.get('data_demissao')
+        parsed = None
+        if data_dem:
+            try:
+                parsed = date.fromisoformat(str(data_dem)[:10])
+            except ValueError:
+                return Response({'error': 'dataDemissao inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+        colab = inativar_colaborador(
+            colab,
+            usuario=request.user,
+            data_demissao=parsed,
+            preencher_demissao_se_vazia=True,
+        )
+        record_audit(
+            request.user,
+            'rh.colaborador.inativado',
+            f'Colaborador {colab.nome_completo} (CPF: {colab.cpf}) inativado.',
+        )
+        return Response(self.get_serializer(colab).data)
+
+    @action(detail=True, methods=['post'])
+    def reativar(self, request, pk=None):
+        colab = self.get_object()
+        limpar = str(request.data.get('limparDemissao', 'true')).lower() not in ('false', '0')
+        colab = reativar_colaborador(colab, usuario=request.user, limpar_demissao=limpar)
+        record_audit(
+            request.user,
+            'rh.colaborador.reativado',
+            f'Colaborador {colab.nome_completo} (CPF: {colab.cpf}) reativado.',
+        )
+        return Response(self.get_serializer(colab).data)
 
     @action(detail=True, methods=['post'])
     def toggle_desconsiderar(self, request, pk=None):
         colab = self.get_object()
         colab.desconsiderado = not colab.desconsiderado
-        colab.save()
-        
+        colab.save(update_fields=['desconsiderado', 'data_atualizacao'])
+
         record_audit(
             request.user,
             'rh.colaborador.toggle_desconsiderar',
-            f'Colaborador {colab.nome_completo} (CPF: {colab.cpf}) marcado como {"desconsiderado" if colab.desconsiderado else "considerado"} nos indicadores.'
+            f'Colaborador {colab.nome_completo} (CPF: {colab.cpf}) marcado como '
+            f'{"desconsiderado" if colab.desconsiderado else "considerado"} nos indicadores.'
         )
-        
+
         return Response({
             'success': True,
             'desconsiderado': colab.desconsiderado
