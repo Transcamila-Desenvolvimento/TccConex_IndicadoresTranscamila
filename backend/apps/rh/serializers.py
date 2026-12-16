@@ -13,6 +13,7 @@ from .models import (
     PastaMatrizRH,
 )
 from apps.accounts.constants import DEPARTAMENTOS_QUADRO, FILIAIS_QUADRO
+from apps.accounts.cpf import cpf_valido
 from .import_service import clean_cpf
 from .pj_sync_service import (
     pj_ativo_na_competencia,
@@ -49,6 +50,8 @@ class ColaboradorSerializer(serializers.ModelSerializer):
         cpf = clean_cpf(value)
         if not cpf:
             raise serializers.ValidationError('Informe um CPF com 11 dígitos.')
+        if not cpf_valido(cpf):
+            raise serializers.ValidationError('CPF inválido.')
         duplicado = Colaborador.objects.filter(cpf=cpf)
         if self.instance is not None:
             duplicado = duplicado.exclude(pk=self.instance.pk)
@@ -63,7 +66,7 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
     nomeCompleto = serializers.CharField(source='nome_completo', max_length=255)
     dataAdmissao = serializers.DateField(source='data_admissao', required=False, allow_null=True)
     dataDemissao = serializers.DateField(source='data_demissao', required=False, allow_null=True)
-    filial = serializers.ChoiceField(choices=FILIAIS_QUADRO)
+    filial = serializers.CharField(max_length=100)
     cargo = serializers.CharField(required=False, allow_blank=True, max_length=100)
     departamento = serializers.ChoiceField(choices=DEPARTAMENTOS_QUADRO, required=False, allow_blank=True)
 
@@ -81,10 +84,41 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Informe o nome.')
         return nome
 
+    def validate_filial(self, value):
+        filial = (value or '').strip()
+        if not filial:
+            raise serializers.ValidationError('Informe a filial.')
+        # Valores do último lote (como no relatório) + já gravados + oficiais legados.
+        from .models import LoteMovimentacaoRH, MovimentacaoColaborador
+
+        permitidas = set(FILIAIS_QUADRO)
+        permitidas.update(
+            Colaborador.objects.exclude(filial__isnull=True)
+            .exclude(filial='')
+            .values_list('filial', flat=True)
+            .distinct()
+        )
+        atual = LoteMovimentacaoRH.objects.order_by('-ano', '-mes').first()
+        if atual:
+            permitidas.update(
+                MovimentacaoColaborador.objects.filter(lote=atual)
+                .exclude(filial__isnull=True)
+                .exclude(filial='')
+                .values_list('filial', flat=True)
+                .distinct()
+            )
+        if self.instance is not None and self.instance.filial:
+            permitidas.add(self.instance.filial)
+        if filial not in permitidas:
+            raise serializers.ValidationError('Filial inválida.')
+        return filial
+
     def validate_cpf(self, value):
         cpf = clean_cpf(value)
         if not cpf:
             raise serializers.ValidationError('Informe um CPF com 11 dígitos.')
+        if not cpf_valido(cpf):
+            raise serializers.ValidationError('CPF inválido.')
         duplicado = Colaborador.objects.filter(cpf=cpf)
         if self.instance is not None:
             duplicado = duplicado.exclude(pk=self.instance.pk)

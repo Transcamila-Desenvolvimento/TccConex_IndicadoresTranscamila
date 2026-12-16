@@ -12,7 +12,6 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from apps.accounts.constants import FILIAIS_QUADRO
 from apps.accounts.mixins import ModuleScopedViewMixin
 from apps.audit.services import record_audit
 
@@ -1097,7 +1096,30 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def filiais(self, request):
-        return Response(list(FILIAIS_QUADRO))
+        """Filiais exatamente como no último lote importado (MATRIZ, RONDONOPOLIS 05…)."""
+        from .models import LoteMovimentacaoRH, MovimentacaoColaborador
+
+        atual = LoteMovimentacaoRH.objects.order_by('-ano', '-mes').first()
+        if atual:
+            no_lote = (
+                MovimentacaoColaborador.objects.filter(lote=atual)
+                .exclude(filial__isnull=True)
+                .exclude(filial='')
+                .values_list('filial', flat=True)
+                .distinct()
+                .order_by('filial')
+            )
+            return Response(list(no_lote))
+        # Sem lote: fallback nos ativos da base viva, sem misturar nomes canônicos.
+        no_banco = (
+            Colaborador.objects.filter(ativo=True)
+            .exclude(filial__isnull=True)
+            .exclude(filial='')
+            .values_list('filial', flat=True)
+            .distinct()
+            .order_by('filial')
+        )
+        return Response(list(no_banco))
 
     def _definir_ativo(self, request, ativo_flag):
         funcionario = self.get_object()

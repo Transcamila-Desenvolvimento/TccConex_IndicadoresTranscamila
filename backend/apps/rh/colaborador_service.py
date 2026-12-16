@@ -15,8 +15,6 @@ from .models import (
     LoteMovimentacaoRH,
     MovimentacaoColaborador,
 )
-
-
 def snapshot_colaborador(colab: Colaborador) -> dict:
     return {
         'cpf': colab.cpf,

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { DEPARTAMENTOS_QUADRO, FILIAIS_QUADRO } from '../../constants/filiais';
+import { DEPARTAMENTOS_QUADRO } from '../../constants/filiais';
 import QueryDataPanel from '../../components/QueryDataPanel';
 import { useAsyncQueryState } from '../../hooks/useAsyncQueryState';
 import {
@@ -7,6 +7,7 @@ import {
   useAtivarQuadroFuncionarioRH,
   useAtualizarQuadroFuncionarioRH,
   useCadastrarQuadroFuncionarioRH,
+  useFiliaisQuadroRH,
   useInativarQuadroFuncionarioRH,
   useQuadroFuncionariosRH,
 } from '../../hooks/useRH';
@@ -14,10 +15,45 @@ import type { FuncionarioQuadro } from '../../types/domain';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
+/** Mesmas filiais do último lote/relatório; inclui o valor atual se for edição legada. */
+function opcoesFilialCadastro(filiaisApi: string[] | undefined, atual?: string) {
+  const uniao = new Set<string>(filiaisApi ?? []);
+  if (atual?.trim()) uniao.add(atual.trim());
+  return Array.from(uniao).sort((a, b) => a.localeCompare(b, 'pt'));
+}
+
+function digitosCpf(value?: string) {
+  return (value || '').replace(/\D/g, '').slice(0, 11);
+}
+
+/** Máscara progressiva ao digitar: 000.000.000-00 */
+function formatCpfInput(value: string) {
+  const digits = digitosCpf(value);
+  return digits
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d)/, '.$1-$2');
+}
+
 function formatCpf(value?: string) {
-  const digits = (value || '').replace(/\D/g, '');
+  const digits = digitosCpf(value);
   if (digits.length !== 11) return value || '—';
-  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  return formatCpfInput(digits);
+}
+
+function cpfValido(value?: string): boolean {
+  const digitos = digitosCpf(value);
+  if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) return false;
+  const digito = (base: string, pesoInicial: number) => {
+    let total = 0;
+    for (let i = 0; i < base.length; i += 1) {
+      total += Number(base[i]) * (pesoInicial - i);
+    }
+    const resto = (total * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  return digito(digitos.slice(0, 9), 10) === Number(digitos[9])
+    && digito(digitos.slice(0, 10), 11) === Number(digitos[10]);
 }
 
 function formatDateBr(value?: string | null) {
@@ -33,9 +69,11 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
 }) {
   const cadastrar = useCadastrarQuadroFuncionarioRH();
   const atualizar = useAtualizarQuadroFuncionarioRH();
+  const filiaisQuery = useFiliaisQuadroRH();
   const salvando = cadastrar.isPending || atualizar.isPending;
   const [nome, setNome] = useState(funcionario?.nomeCompleto ?? '');
-  const [cpf, setCpf] = useState(funcionario ? formatCpf(funcionario.cpf) : '');
+  const [cpf, setCpf] = useState(funcionario ? formatCpfInput(funcionario.cpf || '') : '');
+  const [cpfErro, setCpfErro] = useState('');
   const [filial, setFilial] = useState(funcionario?.filial ?? '');
   const [cargo, setCargo] = useState(funcionario?.cargo ?? '');
   const [departamento, setDepartamento] = useState(funcionario?.departamento ?? '');
@@ -43,10 +81,30 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
   const [demissao, setDemissao] = useState(funcionario?.dataDemissao ?? '');
   const [ativo, setAtivo] = useState(funcionario?.ativo !== false);
   const [erro, setErro] = useState('');
+  const opcoesFilial = opcoesFilialCadastro(filiaisQuery.data, funcionario?.filial);
+
+  const onCpfChange = (valor: string) => {
+    const formatado = formatCpfInput(valor);
+    setCpf(formatado);
+    const digitos = digitosCpf(formatado);
+    if (digitos.length === 0) {
+      setCpfErro('');
+    } else if (digitos.length < 11) {
+      setCpfErro('');
+    } else if (!cpfValido(digitos)) {
+      setCpfErro('CPF inválido.');
+    } else {
+      setCpfErro('');
+    }
+  };
 
   const enviar = async (event: React.FormEvent) => {
     event.preventDefault();
     setErro('');
+    if (!cpfValido(cpf)) {
+      setCpfErro(digitosCpf(cpf).length === 11 ? 'CPF inválido.' : 'Informe um CPF com 11 dígitos.');
+      return;
+    }
     const payload = {
       nomeCompleto: nome.trim(),
       cpf,
@@ -54,7 +112,7 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
       cargo: cargo.trim(),
       departamento,
       dataAdmissao: admissao || null,
-      dataDemissao: demissao || null,
+      dataDemissao: ativo ? null : (demissao || null),
       ativo,
     };
     try {
@@ -91,13 +149,24 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
             <label htmlFor="quadro-cpf">CPF</label>
-            <input id="quadro-cpf" value={cpf} onChange={(event) => setCpf(event.target.value)} required />
+            <input
+              id="quadro-cpf"
+              value={cpf}
+              onChange={(event) => onCpfChange(event.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="000.000.000-00"
+              maxLength={14}
+              required
+              aria-invalid={Boolean(cpfErro)}
+            />
+            {cpfErro && <p style={{ color: '#e11d48', fontSize: '12px', margin: '6px 0 0' }}>{cpfErro}</p>}
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
             <label htmlFor="quadro-filial">Filial</label>
             <select id="quadro-filial" value={filial} onChange={(event) => setFilial(event.target.value)} required>
               <option value="">Selecione</option>
-              {FILIAIS_QUADRO.map((nomeFilial) => <option key={nomeFilial} value={nomeFilial}>{nomeFilial}</option>)}
+              {opcoesFilial.map((nomeFilial) => <option key={nomeFilial} value={nomeFilial}>{nomeFilial}</option>)}
             </select>
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
@@ -113,7 +182,15 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
             <label htmlFor="quadro-status">Status</label>
-            <select id="quadro-status" value={ativo ? 'ativo' : 'inativo'} onChange={(event) => setAtivo(event.target.value === 'ativo')}>
+            <select
+              id="quadro-status"
+              value={ativo ? 'ativo' : 'inativo'}
+              onChange={(event) => {
+                const agoraAtivo = event.target.value === 'ativo';
+                setAtivo(agoraAtivo);
+                if (agoraAtivo) setDemissao('');
+              }}
+            >
               <option value="ativo">Ativo</option>
               <option value="inativo">Inativo</option>
             </select>
@@ -122,10 +199,12 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
             <label htmlFor="quadro-admissao">Admissão</label>
             <input id="quadro-admissao" type="date" value={admissao} onChange={(event) => setAdmissao(event.target.value)} />
           </div>
-          <div className="login-group" style={{ marginBottom: 0 }}>
-            <label htmlFor="quadro-demissao">Demissão</label>
-            <input id="quadro-demissao" type="date" value={demissao} onChange={(event) => setDemissao(event.target.value)} />
-          </div>
+          {!ativo && (
+            <div className="login-group" style={{ marginBottom: 0 }}>
+              <label htmlFor="quadro-demissao">Demissão</label>
+              <input id="quadro-demissao" type="date" value={demissao} onChange={(event) => setDemissao(event.target.value)} />
+            </div>
+          )}
         </div>
         {erro && <p style={{ color: '#e11d48', fontSize: '13px', margin: '12px 0 0' }}>{erro}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '20px' }}>
@@ -156,6 +235,9 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const [formulario, setFormulario] = useState<FuncionarioQuadro | null | 'novo'>(null);
   const ativar = useAtivarQuadroFuncionarioRH();
   const inativar = useInativarQuadroFuncionarioRH();
+  const filiaisQuery = useFiliaisQuadroRH();
+  // Filtro = exatamente como no relatório/Excel (sem nomes canônicos misturados).
+  const filiaisFiltro = filiaisQuery.data ?? [];
   const quadroQuery = useQuadroFuncionariosRH({
     search: buscaAplicada || undefined,
     filial: filial || undefined,
@@ -245,7 +327,7 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
             aria-label="Filial"
           >
             <option value="">Todas as filiais</option>
-            {FILIAIS_QUADRO.map((nome) => (
+            {filiaisFiltro.map((nome) => (
               <option key={nome} value={nome}>{nome}</option>
             ))}
           </select>
