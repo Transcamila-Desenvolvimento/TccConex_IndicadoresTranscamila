@@ -116,20 +116,20 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
                 style={{
                   marginBottom: '16px',
                   padding: '12px 14px',
-                  backgroundColor: '#fffbeb',
+                  backgroundColor: '#eff6ff',
                   borderRadius: '8px',
-                  border: '1px solid #fcd34d',
+                  border: '1px solid #bfdbfe',
                   display: 'flex',
                   gap: '10px',
                   alignItems: 'flex-start',
                 }}
               >
-                <i className="bi bi-exclamation-triangle-fill" style={{ color: '#d97706', fontSize: '16px', marginTop: '1px' }} aria-hidden />
+                <i className="bi bi-info-circle-fill" style={{ color: '#0076ce', fontSize: '16px', marginTop: '1px' }} aria-hidden />
                 <div>
-                  <p style={{ margin: 0, fontSize: '12.5px', fontWeight: 700, color: '#92400e' }}>
+                  <p style={{ margin: 0, fontSize: '12.5px', fontWeight: 700, color: '#1e3a5f' }}>
                     Este mês já possui dados importados
                   </p>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#a16207', lineHeight: 1.45 }}>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#475569', lineHeight: 1.45 }}>
                     Já existe movimentação para <strong>{periodoLabel}</strong>
                     {loteExistente.dataImportacao ? `, importada em ${loteExistente.dataImportacao}` : ''}.
                     Se continuar, os dados atuais desse período serão substituídos. Confira se não é um mês/ano errado antes de processar.
@@ -230,8 +230,6 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
                 height: '36px',
                 opacity: selectedFile ? 1 : 0.5,
                 cursor: selectedFile ? 'pointer' : 'not-allowed',
-                backgroundColor: loteExistente ? '#d97706' : undefined,
-                borderColor: loteExistente ? '#d97706' : undefined,
               }}
             >
               {loteExistente ? 'Substituir dados do mês' : 'Processar Movimentações'}

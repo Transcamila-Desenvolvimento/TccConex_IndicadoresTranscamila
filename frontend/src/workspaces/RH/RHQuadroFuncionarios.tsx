@@ -311,9 +311,9 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
         refreshingMessage="Atualizando quadro..."
         errorMessage="Não foi possível carregar o quadro de funcionários. Tente novamente."
       >
-        <div className="erp-card reports-table-card" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <div className="erp-card reports-table-card comercial-propostas-card rh-quadro-card" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           <div className="table-container" style={{ flex: 1, overflowY: 'auto' }}>
-            <table className="reports-table">
+            <table className="erp-table reports-table comercial-browse-table rh-quadro-table">
               <thead>
                 <tr>
                   <th className="checkbox-cell">
@@ -325,20 +325,20 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
                       style={{ borderRadius: '4px' }}
                     />
                   </th>
-                  <th>Filial</th>
-                  <th>Nome</th>
-                  <th>CPF</th>
-                  <th>Cargo</th>
-                  <th>Departamento</th>
-                  <th>Status</th>
-                  <th>Admissão</th>
-                  <th>Demissão</th>
+                  <th className="col-filial">Filial</th>
+                  <th className="col-nome">Nome</th>
+                  <th className="col-cpf">CPF</th>
+                  <th className="col-cargo">Cargo</th>
+                  <th className="col-depto">Departamento</th>
+                  <th className="col-status">Status</th>
+                  <th className="col-data">Admissão</th>
+                  <th className="col-data">Demissão</th>
                 </tr>
               </thead>
               <tbody>
                 {canShowEmpty && linhas.length === 0 ? (
                   <tr>
-                    <td colSpan={9} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                    <td colSpan={9} className="comercial-browse-empty">
                       Nenhum funcionário cadastrado.
                     </td>
                   </tr>
@@ -354,18 +354,18 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
                           style={{ borderRadius: '4px' }}
                         />
                       </td>
-                      <td>{funcionario.filial || '—'}</td>
-                      <td style={{ fontWeight: 600 }}>{funcionario.nomeCompleto}</td>
-                      <td>{formatCpf(funcionario.cpf)}</td>
-                      <td>{funcionario.cargo || '—'}</td>
-                      <td>{funcionario.departamento || '—'}</td>
-                      <td>
+                      <td className="col-filial">{funcionario.filial || '—'}</td>
+                      <td className="col-nome">{funcionario.nomeCompleto || '—'}</td>
+                      <td className="col-cpf">{formatCpf(funcionario.cpf)}</td>
+                      <td className="col-cargo">{funcionario.cargo || '—'}</td>
+                      <td className="col-depto">{funcionario.departamento || '—'}</td>
+                      <td className="col-status">
                         <span className={`status-dot-label ${funcionario.ativo === false ? 'is-inactive' : 'is-active'}`}>
                           {funcionario.ativo === false ? 'Inativo' : 'Ativo'}
                         </span>
                       </td>
-                      <td>{formatDateBr(funcionario.dataAdmissao)}</td>
-                      <td>{formatDateBr(funcionario.dataDemissao)}</td>
+                      <td className="col-data">{formatDateBr(funcionario.dataAdmissao)}</td>
+                      <td className="col-data">{formatDateBr(funcionario.dataDemissao)}</td>
                     </tr>
                   ))
                 )}

@@ -18548,6 +18548,44 @@ button.mkt-drive-browser-row:hover {
   margin: 0;
 }
 
+/* Quadro de colaboradores — espaçamento alinhado à papelaria */
+.rh-quadro-card .table-container:has(.rh-quadro-table) {
+  overflow-x: auto;
+}
+
+.rh-quadro-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 960px;
+}
+
+.rh-quadro-table .col-filial { width: 14%; }
+.rh-quadro-table .col-nome { width: 22%; }
+.rh-quadro-table .col-cpf { width: 12%; }
+.rh-quadro-table .col-cargo { width: 14%; }
+.rh-quadro-table .col-depto { width: 14%; }
+.rh-quadro-table .col-status { width: 9%; }
+.rh-quadro-table .col-data { width: 9%; }
+
+.rh-quadro-table thead th {
+  padding: 10px 12px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.rh-quadro-table tbody td {
+  padding: 10px 12px;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rh-quadro-table .col-nome {
+  font-weight: 600;
+  color: #111827;
+}
+
 .rh-toggle-salary-btn {
   margin-left: auto;
   display: inline-flex;
