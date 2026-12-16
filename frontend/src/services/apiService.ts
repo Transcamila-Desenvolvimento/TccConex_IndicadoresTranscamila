@@ -2649,15 +2649,23 @@ export const apiService = {
   async getQuadroFuncionariosRH(params: {
     search?: string;
     filial?: string;
-    ativo?: boolean;
+    ativo?: boolean | 'afastado';
     page?: number;
     pageSize?: number;
   } = {}): Promise<PaginatedResponse<FuncionarioQuadro>> {
+    const ativoParam =
+      params.ativo === 'afastado'
+        ? 'afastado'
+        : params.ativo == null
+          ? undefined
+          : params.ativo
+            ? 'true'
+            : 'false';
     const { data } = await api.get('/api/rh/quadro/', {
       params: {
         search: params.search || undefined,
         filial: params.filial || undefined,
-        ativo: params.ativo == null ? undefined : params.ativo ? 'true' : 'false',
+        ativo: ativoParam,
         page: params.page,
         page_size: params.pageSize,
       },

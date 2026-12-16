@@ -1051,6 +1051,8 @@ export interface FuncionarioQuadro {
   filial: string;
   cargo: string;
   departamento: string;
+  /** Situação do Excel/quadro (ex.: ATIVO, AFASTADO TEMP.). */
+  situacao?: string | null;
   dataAdmissao: string | null;
   dataDemissao: string | null;
   ativo: boolean;

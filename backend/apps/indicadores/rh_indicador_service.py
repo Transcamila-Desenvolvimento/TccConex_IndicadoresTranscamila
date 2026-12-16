@@ -226,7 +226,11 @@ def _empty_summary() -> dict:
 
 
 def _contar_ativos_agora(filiais_permitidas: list[str] | None = None, filial: str = '') -> int:
-    qs = Colaborador.objects.filter(ativo=True, desconsiderado=False)
+    qs = (
+        Colaborador.objects
+        .filter(ativo=True, desconsiderado=False)
+        .exclude(situacao__icontains='AFASTADO')
+    )
     if filial:
         qs = qs.filter(filial__iexact=filial)
     elif filiais_permitidas:

@@ -1063,7 +1063,10 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         if filial:
             qs = qs.filter(filial__iexact=filial)
         if ativo in ('true', '1', 'ativo'):
-            qs = qs.filter(ativo=True)
+            # Ativos “normais”: no quadro, mas sem situação de afastamento.
+            qs = qs.filter(ativo=True).exclude(situacao__icontains='AFASTADO')
+        elif ativo in ('afastado', 'afastados'):
+            qs = qs.filter(ativo=True, situacao__icontains='AFASTADO')
         elif ativo in ('false', '0', 'inativo'):
             qs = qs.filter(ativo=False)
         return qs.order_by('filial', 'nome_completo')

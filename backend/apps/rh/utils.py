@@ -12,6 +12,11 @@ def _normalizar_situacao_texto(situacao: str | None) -> str:
     return re.sub(r'\s+', ' ', texto.upper()).strip()
 
 
+def situacao_indica_afastado(situacao: str | None) -> bool:
+    """Qualquer situação de afastamento do Excel/quadro (AFASTADO TEMP., AFASTADO INSS…)."""
+    return 'AFASTADO' in _normalizar_situacao_texto(situacao)
+
+
 def classificar_grupo_situacao(situacao: str | None) -> str:
     """Retorna 'ativos', 'afastados' (AFASTADO TEMP.) ou 'ferias'."""
     normalizado = _normalizar_situacao_texto(situacao)

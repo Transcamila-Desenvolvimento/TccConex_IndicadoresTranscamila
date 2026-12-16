@@ -70,11 +70,13 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
     cargo = serializers.CharField(required=False, allow_blank=True, max_length=100)
     departamento = serializers.ChoiceField(choices=DEPARTAMENTOS_QUADRO, required=False, allow_blank=True)
 
+    situacao = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=50)
+
     class Meta:
         model = Colaborador
         fields = [
             'id', 'nomeCompleto', 'cpf', 'filial', 'cargo', 'departamento',
-            'dataAdmissao', 'dataDemissao', 'ativo',
+            'situacao', 'dataAdmissao', 'dataDemissao', 'ativo',
         ]
         read_only_fields = ['id']
 
