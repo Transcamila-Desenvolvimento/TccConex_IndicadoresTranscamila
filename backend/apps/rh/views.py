@@ -57,6 +57,18 @@ from .utils import (
 )
 
 
+def _status_quadro_solicitados(request) -> list[str]:
+    """Aceita statusQuadro repetido ou separado por vírgula."""
+    pedidos = []
+    for bruto in request.query_params.getlist('statusQuadro'):
+        pedidos.extend(parte.strip().lower() for parte in str(bruto).split(','))
+    validos = []
+    for item in pedidos:
+        if item in ('ativo', 'afastado', 'desligado') and item not in validos:
+            validos.append(item)
+    return validos
+
+
 def _mapa_por_cpf(queryset):
     mapa = {}
     for item in queryset:
@@ -1167,7 +1179,8 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         search = (self.request.query_params.get('search') or '').strip()
         filial = (self.request.query_params.get('filial') or '').strip()
         ativo = (self.request.query_params.get('ativo') or '').strip().lower()
-        status_quadro = (self.request.query_params.get('statusQuadro') or '').strip().lower()
+        departamento = (self.request.query_params.get('departamento') or '').strip()
+        status_quadro = _status_quadro_solicitados(self.request)
         if search:
             digitos = re.sub(r'\D', '', search)
             filtro = (
@@ -1182,12 +1195,19 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
             qs = qs.filter(filtro)
         if filial:
             qs = qs.filter(filial__iexact=filial)
-        if status_quadro == 'desligado':
-            qs = qs.filter(ativo=False)
-        elif status_quadro == 'afastado':
-            qs = qs.filter(ativo=True, situacao__icontains='AFASTADO TEMP')
-        elif status_quadro == 'ativo':
-            qs = qs.filter(ativo=True).exclude(situacao__icontains='AFASTADO TEMP')
+        if departamento == '__vazio__':
+            qs = qs.filter(Q(departamento='') | Q(departamento__isnull=True))
+        elif departamento:
+            qs = qs.filter(departamento=departamento)
+        if status_quadro:
+            filtro_status = Q()
+            if 'desligado' in status_quadro:
+                filtro_status |= Q(ativo=False)
+            if 'afastado' in status_quadro:
+                filtro_status |= Q(ativo=True, situacao__icontains='AFASTADO TEMP')
+            if 'ativo' in status_quadro:
+                filtro_status |= Q(ativo=True) & ~Q(situacao__icontains='AFASTADO TEMP')
+            qs = qs.filter(filtro_status)
         elif ativo in ('true', '1', 'ativo'):
             qs = qs.filter(ativo=True)
         elif ativo in ('false', '0', 'inativo'):

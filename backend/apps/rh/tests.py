@@ -1510,6 +1510,28 @@ class QuadroFuncionariosTests(TestCase):
         self.assertNotIn('Afastado Temporario', nomes_ativos)
         self.assertNotIn(afastado.nome_completo, [item['nomeCompleto'] for item in so_inativos.data['results']])
 
+        Colaborador.objects.filter(pk=afastado.pk).update(departamento='Operacional')
+        varios = self.client.get(
+            '/api/rh/quadro/?statusQuadro=ativo,afastado&departamento=Operacional',
+            **headers,
+        )
+        self.assertEqual(varios.status_code, 200, varios.data)
+        self.assertEqual([item['nomeCompleto'] for item in varios.data['results']], ['Afastado Temporario'])
+
+        operacional = self.client.patch(
+            f'/api/rh/quadro/{afastado.pk}/',
+            {'departamento': 'Operacional'},
+            format='json',
+            **headers,
+        )
+        self.assertEqual(operacional.status_code, 200, operacional.data)
+        self.assertEqual(operacional.data['departamento'], 'Operacional')
+
+        sem_departamento = self.client.get('/api/rh/quadro/?departamento=__vazio__&statusQuadro=ativo', **headers)
+        nomes_sem = [item['nomeCompleto'] for item in sem_departamento.data['results']]
+        self.assertIn('Ativo Sem Data', nomes_sem)
+        self.assertNotIn('Afastado Temporario', nomes_sem)
+
     def test_sem_a_aba_nao_lista_o_quadro(self):
         response = self.client.get('/api/rh/quadro/', **auth_headers(self.sem_aba, 'RH'))
         self.assertEqual(response.status_code, 403)
