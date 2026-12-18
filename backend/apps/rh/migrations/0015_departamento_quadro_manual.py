@@ -3,7 +3,7 @@ import unicodedata
 
 from django.db import migrations
 
-DEPARTAMENTOS_QUADRO = ['Administrativo', 'Logística', 'Frota', 'Gerencia', 'Motoristas']
+DEPARTAMENTOS_QUADRO = ['Administrativo', 'Operacional', 'Logística', 'Frota', 'Gerencia', 'Motoristas']
 
 
 def _chave_departamento(valor) -> str:

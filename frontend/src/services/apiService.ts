@@ -2662,6 +2662,7 @@ export const apiService = {
     filial?: string;
     ativo?: boolean;
     statusQuadro?: string;
+    departamento?: string;
     page?: number;
     pageSize?: number;
   } = {}): Promise<PaginatedResponse<FuncionarioQuadro>> {
@@ -2669,6 +2670,7 @@ export const apiService = {
       params: {
         search: params.search || undefined,
         filial: params.filial || undefined,
+        departamento: params.departamento || undefined,
         ativo: params.ativo == null ? undefined : params.ativo ? 'true' : 'false',
         statusQuadro: params.statusQuadro || undefined,
         page: params.page,

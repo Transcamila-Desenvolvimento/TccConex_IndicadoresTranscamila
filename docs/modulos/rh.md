@@ -19,7 +19,7 @@ O quadro inclui a filial Porto Alegre em `FILIAIS_QUADRO`, além de Ibiporã, Ro
 
 ### Quadro (agora)
 
-Lista paginada de `Colaborador`. O status da linha vem de `statusQuadro`: `desligado` quando `ativo` é falso; `afastado` quando `ativo` e a `situacao` contém `AFASTADO TEMP.`; senão `ativo`. Cadastro e edição permitem marcar `statusQuadro` como ativo, afastado ou desligado. Gera `EventoColaborador`. O departamento do quadro (`Administrativo`, `Logística`, `Frota`, `Gerencia`, `Motoristas`) é preenchido à mão no cadastro, na edição ou na coluna da tabela. A importação da planilha mensal não grava `Desc. Depto.` em `Colaborador.departamento` e não sobrescreve o departamento já informado.
+Lista paginada de `Colaborador`. O status da linha vem de `statusQuadro`: `desligado` quando `ativo` é falso; `afastado` quando `ativo` e a `situacao` contém `AFASTADO TEMP.`; senão `ativo`. Cadastro e edição permitem marcar `statusQuadro` como ativo, afastado ou desligado. Gera `EventoColaborador`. O departamento do quadro (`Administrativo`, `Operacional`, `Logística`, `Frota`, `Gerencia`, `Motoristas`) é preenchido à mão no cadastro, na edição ou na coluna da tabela. A importação da planilha mensal não grava `Desc. Depto.` em `Colaborador.departamento` e não sobrescreve o departamento já informado. A tela abre filtrada em Ativo. O filtro de status aceita mais de um valor ao mesmo tempo, e o filtro de departamento usa a lista oficial ou os registros sem departamento.
 
 ### Movimentação do mês
 

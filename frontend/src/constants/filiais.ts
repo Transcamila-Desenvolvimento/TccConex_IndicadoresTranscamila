@@ -18,4 +18,4 @@ export function branchesForModule(module: string): readonly string[] {
 /** Filiais do cadastro do quadro de funcionários. Porto Alegre entra só aqui. */
 export const FILIAIS_QUADRO = ['Ibiporã (Matriz)', 'Rondonópolis', 'Paranaguá', 'Porto Alegre'] as const;
 
-export const DEPARTAMENTOS_QUADRO = ['Administrativo', 'Logística', 'Frota', 'Gerencia', 'Motoristas'] as const;
+export const DEPARTAMENTOS_QUADRO = ['Administrativo', 'Operacional', 'Logística', 'Frota', 'Gerencia', 'Motoristas'] as const;
