@@ -96,9 +96,21 @@ function PaginationBar({ page, totalPages, totalItems, onChange }: { page: numbe
 const formatCurrency = (value: number | null | undefined) =>
   (value ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+const CATEGORIA_BADGE_CLASS: Record<string, string> = {
+  ADMINISTRATIVO: 'is-enviada',
+  OPERACIONAL: 'is-aprovada',
+  MOTORISTA: 'is-revisao-pendente',
+};
+
+const TIPO_BADGE_CLASS: Record<string, string> = {
+  salario: 'is-aprovada',
+  cargo: 'is-enviada',
+  outros: 'is-rascunho',
+};
+
 function CategoriaBadge({ categoria }: { categoria?: string | null }) {
   if (!categoria) {
-    return <span className="rh-cat-badge rh-cat-badge--pending">Revisar</span>;
+    return <span className="proposta-status-badge is-expirada">Revisar</span>;
   }
   const labels: Record<string, string> = {
     ADMINISTRATIVO: 'Administrativo',
@@ -106,14 +118,18 @@ function CategoriaBadge({ categoria }: { categoria?: string | null }) {
     MOTORISTA: 'Motorista',
   };
   return (
-    <span className={`rh-cat-badge rh-cat-badge--${categoria.toLowerCase()}`}>
+    <span className={`proposta-status-badge ${CATEGORIA_BADGE_CLASS[categoria] ?? 'is-rascunho'}`}>
       {labels[categoria] ?? categoria}
     </span>
   );
 }
 
 function TipoBadge({ tipo, label }: { tipo: string; label: string }) {
-  return <span className={`rh-tipo-badge rh-tipo-badge--${tipo}`}>{label}</span>;
+  return (
+    <span className={`proposta-status-badge ${TIPO_BADGE_CLASS[tipo] ?? 'is-rascunho'}`}>
+      {label}
+    </span>
+  );
 }
 
 function SalaryValue({ value, hidden }: { value: number | null | undefined; hidden: boolean }) {

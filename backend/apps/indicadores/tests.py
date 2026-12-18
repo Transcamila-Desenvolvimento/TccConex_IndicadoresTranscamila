@@ -1366,6 +1366,30 @@ class IndicadoresRHMovimentacaoTests(TestCase):
         self.assertEqual(junho['porCategoria']['operacional']['count'], 0)
         self.assertEqual(junho['porCategoria']['naoMapeado']['count'], 0)
 
+    def test_ativos_agora_exclui_afastado(self):
+        Colaborador.objects.create(
+            cpf='55555555555',
+            matricula='M-ATIVO',
+            nome_completo='Ativo Agora',
+            filial='Ibiporã (Matriz)',
+            situacao='SITUACAO NORMAL',
+            ativo=True,
+        )
+        Colaborador.objects.create(
+            cpf='66666666666',
+            matricula='M-AFAST',
+            nome_completo='Afastado Agora',
+            filial='Ibiporã (Matriz)',
+            situacao='AFASTADO TEMP.',
+            ativo=True,
+        )
+        response = self.client.get(
+            '/api/indicadores/rh/movimentacao/?start=2026-06&end=2026-06',
+            **auth_headers(self.user, 'Indicadores', 'Ibiporã (Matriz)'),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['summary']['ativosAgora'], 1)
+
     def test_ativos_e_afastados_por_categoria(self):
         MovimentacaoColaborador.objects.filter(
             lote=self.lote_06, cpf='444.444.444-44',

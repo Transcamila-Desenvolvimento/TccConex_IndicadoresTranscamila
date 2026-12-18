@@ -15,6 +15,7 @@ from .models import (
 from apps.accounts.constants import DEPARTAMENTOS_QUADRO, FILIAIS_QUADRO
 from apps.accounts.cpf import cpf_valido
 from .import_service import clean_cpf
+from .utils import classificar_grupo_situacao
 from .pj_sync_service import (
     pj_ativo_na_competencia,
     salario_e_overrides_para_competencia,
@@ -69,16 +70,42 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
     filial = serializers.CharField(max_length=100)
     cargo = serializers.CharField(required=False, allow_blank=True, max_length=100)
     departamento = serializers.ChoiceField(choices=DEPARTAMENTOS_QUADRO, required=False, allow_blank=True)
-
-    situacao = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=50)
+    situacao = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    statusQuadro = serializers.ChoiceField(
+        choices=['ativo', 'afastado', 'desligado'],
+        required=False,
+    )
 
     class Meta:
         model = Colaborador
         fields = [
             'id', 'nomeCompleto', 'cpf', 'filial', 'cargo', 'departamento',
-            'situacao', 'dataAdmissao', 'dataDemissao', 'ativo',
+            'dataAdmissao', 'dataDemissao', 'ativo', 'situacao', 'statusQuadro',
         ]
-        read_only_fields = ['id']
+        read_only_fields = ['id', 'situacao']
+
+    def _status_quadro(self, obj):
+        if not obj.ativo:
+            return 'desligado'
+        if classificar_grupo_situacao(obj.situacao) == 'afastados':
+            return 'afastado'
+        return 'ativo'
+
+    def _aplicar_status_quadro(self, validated_data, instance=None):
+        status = validated_data.pop('statusQuadro', None)
+        if not status:
+            return
+        if status == 'desligado':
+            validated_data['ativo'] = False
+            return
+        validated_data['ativo'] = True
+        if status == 'afastado':
+            validated_data['situacao'] = 'AFASTADO TEMP.'
+            validated_data['data_demissao'] = None
+            return
+        situacao_atual = getattr(instance, 'situacao', None) if instance is not None else None
+        if classificar_grupo_situacao(situacao_atual) == 'afastados':
+            validated_data['situacao'] = 'SITUACAO NORMAL'
 
     def validate_nomeCompleto(self, value):
         nome = (value or '').strip()
@@ -143,6 +170,7 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
             data['cargo'] = ''
         if data.get('filial') is None:
             data['filial'] = ''
+        data['statusQuadro'] = self._status_quadro(instance)
         return data
 
     def create(self, validated_data):
@@ -151,6 +179,7 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
         validated_data.setdefault('situacao', 'Ativo' if validated_data.get('ativo', True) else 'Inativo')
         validated_data.setdefault('departamento', validated_data.get('departamento') or '')
         validated_data.setdefault('cargo', validated_data.get('cargo') or '')
+        self._aplicar_status_quadro(validated_data)
         from .colaborador_service import criar_colaborador
         usuario = self.context.get('request').user if self.context.get('request') else None
         return criar_colaborador(validated_data, usuario=usuario)
@@ -161,6 +190,7 @@ class FuncionarioQuadroSerializer(serializers.ModelSerializer):
             validated_data['departamento'] = ''
         if 'cargo' in validated_data and validated_data['cargo'] is None:
             validated_data['cargo'] = ''
+        self._aplicar_status_quadro(validated_data, instance)
         usuario = self.context.get('request').user if self.context.get('request') else None
         return atualizar_colaborador(instance, validated_data, usuario=usuario)
 

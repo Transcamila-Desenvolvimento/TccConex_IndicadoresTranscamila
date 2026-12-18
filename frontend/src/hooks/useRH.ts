@@ -100,6 +100,13 @@ export function usePrepareLoteRH() {
   });
 }
 
+export function usePreviewArquivoRH() {
+  return useMutation({
+    mutationFn: ({ mes, ano, file }: { mes: number; ano: number; file: File }) =>
+      apiService.previewArquivoRH(mes, ano, file),
+  });
+}
+
 export function useImportarArquivoRH() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -288,7 +295,8 @@ export function useColaboradoresRH(params: { search?: string; desconsiderados?: 
 export function useQuadroFuncionariosRH(params: {
   search?: string;
   filial?: string;
-  ativo?: boolean | 'afastado';
+  ativo?: boolean;
+  statusQuadro?: string;
   page?: number;
   pageSize?: number;
 }) {
@@ -320,6 +328,7 @@ export function useCadastrarQuadroFuncionarioRH() {
       filial: string;
       cargo: string;
       departamento?: string;
+      statusQuadro?: 'ativo' | 'afastado' | 'desligado';
       dataAdmissao: string | null;
       dataDemissao: string | null;
       ativo: boolean;
@@ -334,14 +343,15 @@ export function useAtualizarQuadroFuncionarioRH() {
     mutationFn: ({ id, payload }: {
       id: string;
       payload: {
-        nomeCompleto: string;
-        cpf: string;
-        filial: string;
-        cargo: string;
+        nomeCompleto?: string;
+        cpf?: string;
+        filial?: string;
+        cargo?: string;
         departamento?: string;
-        dataAdmissao: string | null;
-        dataDemissao: string | null;
-        ativo: boolean;
+        statusQuadro?: 'ativo' | 'afastado' | 'desligado';
+        dataAdmissao?: string | null;
+        dataDemissao?: string | null;
+        ativo?: boolean;
       };
     }) => apiService.atualizarQuadroFuncionarioRH(id, payload),
     onSuccess: () => invalidateQuadro(queryClient),

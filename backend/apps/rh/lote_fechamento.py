@@ -11,7 +11,7 @@ from .models import (
     LoteMovimentacaoRH,
     MovimentacaoColaborador,
 )
-from .utils import definir_categoria_colaborador
+from .utils import chave_cpf, definir_categoria_colaborador
 
 
 @transaction.atomic
@@ -63,7 +63,7 @@ def fechar_mes(mes: int, ano: int, *, usuario=None, sobrescrever: bool = True) -
         )
     ant_por_cpf = {}
     if lote_ant:
-        ant_por_cpf = {c.cpf: c for c in lote_ant.colaboradores.all()}
+        ant_por_cpf = {chave_cpf(c.cpf): c for c in lote_ant.colaboradores.all()}
 
     rows = []
     inconsistencias = []
@@ -85,7 +85,7 @@ def fechar_mes(mes: int, ano: int, *, usuario=None, sobrescrever: bool = True) -
                 categoria=categoria,
             )
         )
-        ant = ant_por_cpf.get(colab.cpf)
+        ant = ant_por_cpf.get(chave_cpf(colab.cpf))
         if ant and salario is not None and ant.salario is not None and float(salario) != float(ant.salario):
             inconsistencias.append(
                 InconsistenciaColaborador(

@@ -18601,6 +18601,191 @@ button.mkt-drive-browser-row:hover {
   color: #111827;
 }
 
+.rh-quadro-depto-select {
+  width: 100%;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.rh-quadro-depto-select:disabled {
+  opacity: 0.6;
+}
+
+/* Movimentação do mês — colunas com largura mínima para não esmagar CPF/datas */
+.rh-mov-table-card .table-container:has(.rh-mov-table) {
+  overflow-x: auto;
+}
+
+.rh-mov-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 1180px;
+}
+
+.rh-mov-table thead th,
+.rh-mov-table tbody td {
+  padding: 11px 14px;
+  vertical-align: middle;
+}
+
+.rh-mov-table thead th {
+  white-space: nowrap;
+}
+
+.rh-mov-table tbody td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rh-mov-table--ativos .col-func { width: 22%; }
+.rh-mov-table--ativos .col-cpf { width: 13%; }
+.rh-mov-table--ativos .col-cargo { width: 16%; }
+.rh-mov-table--ativos .col-cat { width: 11%; }
+.rh-mov-table--ativos .col-idade { width: 8%; }
+.rh-mov-table--ativos .col-tempo { width: 11%; }
+.rh-mov-table--ativos .col-data { width: 9%; }
+.rh-mov-table--ativos .col-salario { width: 10%; }
+
+.rh-mov-table--novos {
+  min-width: 1120px;
+}
+.rh-mov-table--novos .col-func { width: 22%; }
+.rh-mov-table--novos .col-cpf { width: 13%; }
+.rh-mov-table--novos .col-cargo { width: 17%; }
+.rh-mov-table--novos .col-data { width: 11%; }
+.rh-mov-table--novos .col-salario { width: 12%; }
+.rh-mov-table--novos .col-cat { width: 11%; }
+.rh-mov-table--novos .col-filial { width: 14%; }
+
+.rh-mov-table--alteracoes {
+  min-width: 1080px;
+}
+.rh-mov-table--alteracoes .col-func { width: 22%; }
+.rh-mov-table--alteracoes .col-tipo { width: 13%; }
+.rh-mov-table--alteracoes .col-valor { width: 14%; }
+.rh-mov-table--alteracoes .col-data { width: 9%; }
+.rh-mov-table--alteracoes .col-just { width: 28%; white-space: normal; }
+
+.rh-mov-func-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rh-mov-func-cell strong {
+  font-weight: 600;
+  color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rh-mov-func-cell span {
+  font-size: 11px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rh-import-modal {
+  width: 480px;
+  padding: 24px;
+}
+
+.rh-import-modal--preview {
+  width: 1080px;
+  max-width: 96vw;
+}
+
+.rh-import-preview-lead {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.rh-import-preview-alert {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a5f;
+  font-size: 12.5px;
+}
+
+.rh-import-preview-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rh-import-preview-kpis > div {
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.rh-import-preview-kpis span {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.rh-import-preview-kpis strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 18px;
+  color: #0f172a;
+}
+
+.rh-import-preview-table-wrap {
+  max-height: 380px;
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.rh-import-preview-table-wrap .rh-mov-table {
+  table-layout: auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.rh-import-preview-table-wrap .rh-mov-table thead th,
+.rh-import-preview-table-wrap .rh-mov-table tbody td {
+  padding: 10px 12px;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+.rh-import-preview-table-wrap .rh-mov-table tbody td:first-child,
+.rh-import-preview-table-wrap .rh-mov-table tbody td:nth-child(3) {
+  white-space: normal;
+  min-width: 180px;
+}
+
+.rh-import-preview-table-wrap .rh-mov-func-cell strong,
+.rh-import-preview-table-wrap .rh-mov-func-cell span {
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+}
+
 .rh-toggle-salary-btn {
   margin-left: auto;
   display: inline-flex;

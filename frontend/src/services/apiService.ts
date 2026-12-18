@@ -26,7 +26,7 @@ import type {
   CteRecebidoQueryParams,
   CteImportacaoResultado,
   UserQueryParams,
-  Colaborador, FuncionarioQuadro, DocumentoRH, PastaMatrizRH, LoteMovimentacaoRH, MovimentacaoColaborador, InconsistenciaColaborador, CargoMapping, ColaboradorPJ, ColaboradorPJHistorico, RHDashboardSummaryResponse, RHComparisonResponse, RHMovimentacaoOrdering,
+  Colaborador, FuncionarioQuadro, DocumentoRH, PastaMatrizRH, LoteMovimentacaoRH, MovimentacaoColaborador, InconsistenciaColaborador, CargoMapping, ColaboradorPJ, ColaboradorPJHistorico, RHDashboardSummaryResponse, RHPreviewMovimentacaoResponse, RHComparisonResponse, RHMovimentacaoOrdering,
   ConsultaCaepiResultado,
   Uniforme, UniformePayload, UniformeLotePayload, ResumoUniformes, MovimentoEstoqueUniformeTipo, MovimentoEstoqueUniformePayload,
   EntregaUniforme, EntregaUniformeFiltros, RegistrarEntregaUniformePayload, RegistrarDevolucaoUniformePayload,
@@ -2060,6 +2060,17 @@ export const apiService = {
     return data;
   },
 
+  async previewArquivoRH(mes: number, ano: number, file: File): Promise<RHPreviewMovimentacaoResponse> {
+    const formData = new FormData();
+    formData.append('mes', String(mes));
+    formData.append('ano', String(ano));
+    formData.append('arquivo', file);
+    const { data } = await api.post('/api/rh/lotes/preview_arquivo/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+  },
+
   async importarArquivoRH(mes: number, ano: number, file: File): Promise<any> {
     const formData = new FormData();
     formData.append('mes', String(mes));
@@ -2649,23 +2660,17 @@ export const apiService = {
   async getQuadroFuncionariosRH(params: {
     search?: string;
     filial?: string;
-    ativo?: boolean | 'afastado';
+    ativo?: boolean;
+    statusQuadro?: string;
     page?: number;
     pageSize?: number;
   } = {}): Promise<PaginatedResponse<FuncionarioQuadro>> {
-    const ativoParam =
-      params.ativo === 'afastado'
-        ? 'afastado'
-        : params.ativo == null
-          ? undefined
-          : params.ativo
-            ? 'true'
-            : 'false';
     const { data } = await api.get('/api/rh/quadro/', {
       params: {
         search: params.search || undefined,
         filial: params.filial || undefined,
-        ativo: ativoParam,
+        ativo: params.ativo == null ? undefined : params.ativo ? 'true' : 'false',
+        statusQuadro: params.statusQuadro || undefined,
         page: params.page,
         page_size: params.pageSize,
       },
@@ -2684,6 +2689,7 @@ export const apiService = {
     filial: string;
     cargo: string;
     departamento?: string;
+    statusQuadro?: 'ativo' | 'afastado' | 'desligado';
     dataAdmissao: string | null;
     dataDemissao: string | null;
     ativo: boolean;
@@ -2693,14 +2699,15 @@ export const apiService = {
   },
 
   async atualizarQuadroFuncionarioRH(id: string, payload: {
-    nomeCompleto: string;
-    cpf: string;
-    filial: string;
-    cargo: string;
+    nomeCompleto?: string;
+    cpf?: string;
+    filial?: string;
+    cargo?: string;
     departamento?: string;
-    dataAdmissao: string | null;
-    dataDemissao: string | null;
-    ativo: boolean;
+    statusQuadro?: 'ativo' | 'afastado' | 'desligado';
+    dataAdmissao?: string | null;
+    dataDemissao?: string | null;
+    ativo?: boolean;
   }): Promise<FuncionarioQuadro> {
     const { data } = await api.patch(`/api/rh/quadro/${id}/`, payload);
     return data;

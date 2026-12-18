@@ -1044,6 +1044,8 @@ export interface Colaborador {
   desconsiderado: boolean;
 }
 
+export type StatusQuadroRH = 'ativo' | 'afastado' | 'desligado';
+
 export interface FuncionarioQuadro {
   id: string;
   nomeCompleto: string;
@@ -1051,11 +1053,11 @@ export interface FuncionarioQuadro {
   filial: string;
   cargo: string;
   departamento: string;
-  /** Situação do Excel/quadro (ex.: ATIVO, AFASTADO TEMP.). */
-  situacao?: string | null;
   dataAdmissao: string | null;
   dataDemissao: string | null;
   ativo: boolean;
+  situacao?: string | null;
+  statusQuadro: StatusQuadroRH;
 }
 
 export interface DocumentoRH {
@@ -1186,6 +1188,48 @@ export interface RHDashboardSummaryResponse {
     mediaIdade: number;
     mediaTempo: number;
   };
+}
+
+export interface RHPreviewMovimentacaoPessoa {
+  cpf: string;
+  nome: string;
+  filial: string;
+  funcao: string;
+  dataAdmissao?: string;
+  salario?: number;
+  categoria?: string;
+  situacao?: string;
+  origem?: string;
+}
+
+export interface RHPreviewMovimentacaoAlteracao {
+  cpf: string;
+  nome: string;
+  tipo: 'salario' | 'cargo' | 'outros';
+  tipoDisplay: string;
+  valorAnterior: string;
+  valorAtual: string;
+  justificativa: string;
+}
+
+export interface RHPreviewMovimentacaoResponse {
+  aba: string;
+  mes: number;
+  ano: number;
+  substituiLoteExistente: boolean;
+  loteAnterior: { mes: number; ano: number } | null;
+  totais: {
+    planilha: number;
+    ativos: number;
+    novos: number;
+    desligados: number;
+    alteracoes: number;
+    pjs: number;
+  };
+  novos: RHPreviewMovimentacaoPessoa[];
+  desligados: RHPreviewMovimentacaoPessoa[];
+  alteracoes: RHPreviewMovimentacaoAlteracao[];
+  pjsInjetados: Array<{ cpf: string; nome: string; filial: string; funcao: string }>;
 }
 
 export interface RHComparisonData {

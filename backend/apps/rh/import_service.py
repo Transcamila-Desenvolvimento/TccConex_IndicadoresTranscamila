@@ -17,9 +17,10 @@ from .models import (
     InconsistenciaColaborador,
     CargoMapping,
 )
-from .utils import definir_categoria_colaborador
+from .utils import chave_cpf, definir_categoria_colaborador
 from .pj_sync_service import sync_todos_pjs
 from .colaborador_service import (
+    backfill_ativo_do_ultimo_lote,
     marcar_ausentes_do_lote_como_inativos,
     upsert_colaborador_from_import,
 )
@@ -193,18 +194,23 @@ def _pick_sheet_for_lote(workbook, lote: LoteMovimentacaoRH):
     return workbook[best_name], best_name
 
 
-def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user) -> dict:
-    """Processa a importação de uma planilha para um lote mensal."""
+class _LotePeriodo:
+    def __init__(self, mes: int, ano: int):
+        self.mes = mes
+        self.ano = ano
+
+
+def ler_planilha_movimentacao(file_bytes: bytes, mes: int, ano: int) -> tuple[list[dict], str]:
+    """Lê a planilha do período e devolve as linhas válidas, sem gravar nada."""
     workbook = openpyxl.load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
 
     cpf_aliases = ['c.p.f.', 'cpf', 'fis_cpf', 'identificador']
-    best_sheet, best_sheet_name = _pick_sheet_for_lote(workbook, lote)
+    best_sheet, best_sheet_name = _pick_sheet_for_lote(workbook, _LotePeriodo(mes, ano))
 
     rows = list(best_sheet.iter_rows(values_only=True))
     if not rows:
         raise ValueError(f"A aba '{best_sheet_name}' está vazia.")
 
-    # Encontrar linha de cabeçalho
     header_idx = 0
     for i, row in enumerate(rows[:10]):
         if any(any(_normalize_header(alias) in _normalize_header(cell) for alias in cpf_aliases) for cell in (row or []) if cell):
@@ -213,7 +219,6 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
 
     headers = [str(c).strip() if c is not None else f"Col{idx}" for idx, c in enumerate(rows[header_idx])]
 
-    # Mapeamento de colunas (aliases mais específicos primeiro; evita "… CONFERE")
     col_cpf = find_column_index(headers, cpf_aliases)
     col_nome = find_column_index(headers, ['nome complet', 'nome completo', 'funcionario', 'nome do colaborador', 'nome'])
     col_salario = find_column_index(headers, ['salario atual', 'salário atual', 'salario', 'salário', 'remuneracao', 'valor'])
@@ -231,7 +236,6 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
     col_admissao = find_column_index(headers, ['data admis.', 'data admissão', 'dt. adm.', 'admissão', 'admissao'])
     col_nasc = find_column_index(headers, ['data nasc.', 'data nascimento', 'dt. nasc.', 'nascimento', 'nasc'])
     col_matricula = find_column_index(headers, ['matricula', 'matrícula', 'chapa'])
-    col_depto = find_column_index(headers, ['depto', 'departamento', 'desc. depto.'])
     col_lider = find_column_index(headers, ['lider', 'líder', 'nome lider', 'nome do lider'])
     col_sexo = find_column_index(headers, ['sexo', 'genero', 'gênero'])
     col_escolaridade = find_column_index(headers, ['escolaridade', 'instrucao', 'instrução'])
@@ -240,6 +244,81 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
 
     if col_cpf is None:
         raise ValueError(f"Não foi possível localizar a coluna de CPF na planilha (Aba: {best_sheet_name}).")
+
+    linhas = []
+    for row in rows[header_idx + 1:]:
+        if not row or all(c is None for c in row):
+            continue
+
+        cpf = clean_cpf(row[col_cpf])
+        if not cpf:
+            continue
+
+        nome = str(row[col_nome] or '').strip() if col_nome is not None else ""
+        salario = clean_money(row[col_salario]) if col_salario is not None else Decimal('0')
+        cargo = str(row[col_cargo] or '').strip() if col_cargo is not None else ""
+        filial = str(row[col_filial] or '').strip() if col_filial is not None else ""
+        situacao = str(row[col_situacao] or '').strip() if col_situacao is not None else ""
+        uf = str(row[col_estado] or '').strip() if col_estado is not None else ""
+        dt_adm = parse_date(row[col_admissao]) if col_admissao is not None else None
+        dt_nasc = parse_date(row[col_nasc]) if col_nasc is not None else None
+
+        colab_defaults = {
+            'nome_completo': nome,
+            'filial': filial,
+            'cargo': cargo,
+            'situacao': situacao,
+            'data_admissao': dt_adm,
+            'data_nascimento': dt_nasc,
+            'categoria': definir_categoria_colaborador(cargo),
+        }
+        if col_matricula is not None and row[col_matricula]:
+            colab_defaults['matricula'] = str(row[col_matricula]).strip().split('.')[0]
+        else:
+            colab_defaults['matricula'] = cpf[:8]
+
+        # Departamento do quadro é preenchido à mão: a planilha traz Desc. Depto. da folha, não o departamento do ERP.
+        if col_lider is not None and row[col_lider]:
+            colab_defaults['nome_lider'] = str(row[col_lider]).strip()
+        if col_sexo is not None and row[col_sexo]:
+            val_sexo = str(row[col_sexo]).strip().upper()
+            colab_defaults['sexo'] = 'M' if val_sexo.startswith('M') else 'F' if val_sexo.startswith('F') else None
+        if col_escolaridade is not None and row[col_escolaridade]:
+            colab_defaults['escolaridade'] = str(row[col_escolaridade]).strip()
+        if col_telefone is not None and row[col_telefone]:
+            colab_defaults['telefone'] = str(row[col_telefone]).strip()
+        if col_empresa is not None and row[col_empresa]:
+            colab_defaults['empresa'] = str(row[col_empresa]).strip()
+
+        linhas.append({
+            'cpf': cpf,
+            'nome': nome,
+            'salario': salario,
+            'cargo': cargo,
+            'filial': filial,
+            'situacao': situacao,
+            'uf': uf,
+            'data_admissao': dt_adm,
+            'data_nascimento': dt_nasc,
+            'colab_defaults': colab_defaults,
+        })
+
+    if not linhas:
+        raise ValueError(f"A aba '{best_sheet_name}' não contém colaboradores com CPF válido.")
+
+    # CPF repetido: a última linha válida prevalece, igual à prévia e ao snapshot do mês.
+    por_cpf = {}
+    for item in linhas:
+        por_cpf[item['cpf']] = item
+    return list(por_cpf.values()), best_sheet_name
+
+
+def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user) -> dict:
+    """Processa a importação de uma planilha para um lote mensal."""
+    linhas, best_sheet_name = ler_planilha_movimentacao(file_bytes, lote.mes, lote.ano)
+    atualiza_sot = not LoteMovimentacaoRH.objects.filter(
+        Q(ano__gt=lote.ano) | Q(ano=lote.ano, mes__gt=lote.mes)
+    ).exists()
 
     with transaction.atomic():
         # Limpar dados antigos do lote
@@ -253,67 +332,31 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
         
         colabs_ant_dict = {}
         if lote_ant:
-            colabs_ant_dict = {c.cpf: c for c in lote_ant.colaboradores.all()}
+            colabs_ant_dict = {chave_cpf(c.cpf): c for c in lote_ant.colaboradores.all()}
             
         novos_objs = []
         cpfs_importados = set()
-        
-        for row in rows[header_idx + 1:]:
-            # Ignorar linhas vazias
-            if not row or all(c is None for c in row):
-                continue
-                
-            cpf = clean_cpf(row[col_cpf])
-            if not cpf:
-                continue
-                
-            cpfs_importados.add(cpf)
-            
-            nome = str(row[col_nome] or '').strip() if col_nome is not None else ""
-            salario = clean_money(row[col_salario]) if col_salario is not None else Decimal('0')
-            cargo = str(row[col_cargo] or '').strip() if col_cargo is not None else ""
-            filial = str(row[col_filial] or '').strip() if col_filial is not None else ""
-            situacao = str(row[col_situacao] or '').strip() if col_situacao is not None else ""
-            uf = str(row[col_estado] or '').strip() if col_estado is not None else ""
-            dt_adm = parse_date(row[col_admissao]) if col_admissao is not None else None
-            dt_nasc = parse_date(row[col_nasc]) if col_nasc is not None else None
-            
-            # Cadastro Geral (Colaborador)
-            colab_defaults = {
-                'nome_completo': nome,
-                'filial': filial,
-                'cargo': cargo,
-                'situacao': situacao,
-                'data_admissao': dt_adm,
-                'data_nascimento': dt_nasc,
-                'categoria': definir_categoria_colaborador(cargo)
-            }
-            if col_matricula is not None and row[col_matricula]:
-                colab_defaults['matricula'] = str(row[col_matricula]).strip().split('.')[0]
-            else:
-                colab_defaults['matricula'] = cpf[:8] # Fallback matricula
-                
-            if col_depto is not None and row[col_depto]:
-                colab_defaults['departamento'] = str(row[col_depto]).strip()
-            if col_lider is not None and row[col_lider]:
-                colab_defaults['nome_lider'] = str(row[col_lider]).strip()
-            if col_sexo is not None and row[col_sexo]:
-                val_sexo = str(row[col_sexo]).strip().upper()
-                colab_defaults['sexo'] = 'M' if val_sexo.startswith('M') else 'F' if val_sexo.startswith('F') else None
-            if col_escolaridade is not None and row[col_escolaridade]:
-                colab_defaults['escolaridade'] = str(row[col_escolaridade]).strip()
-            if col_telefone is not None and row[col_telefone]:
-                colab_defaults['telefone'] = str(row[col_telefone]).strip()
-            if col_empresa is not None and row[col_empresa]:
-                colab_defaults['empresa'] = str(row[col_empresa]).strip()
-                
-            upsert_colaborador_from_import(
-                cpf=cpf,
-                defaults=colab_defaults,
-                salario=salario,
-            )
 
-            # MovimentacaoColaborador
+        for item in linhas:
+            cpf = item['cpf']
+            nome = item['nome']
+            salario = item['salario']
+            cargo = item['cargo']
+            filial = item['filial']
+            situacao = item['situacao']
+            uf = item['uf']
+            dt_adm = item['data_admissao']
+            dt_nasc = item['data_nascimento']
+
+            cpfs_importados.add(cpf)
+
+            if atualiza_sot:
+                upsert_colaborador_from_import(
+                    cpf=cpf,
+                    defaults=item['colab_defaults'],
+                    salario=salario,
+                )
+
             mov = MovimentacaoColaborador(
                 lote=lote,
                 filial=filial,
@@ -328,11 +371,9 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
                 categoria=definir_categoria_colaborador(cargo)
             )
             novos_objs.append(mov)
-            
-            # Inconsistências
+
             if cpf in colabs_ant_dict:
                 ant = colabs_ant_dict[cpf]
-                # Alteração salarial
                 if float(salario) != float(ant.salario or 0):
                     InconsistenciaColaborador.objects.create(
                         lote=lote,
@@ -343,7 +384,6 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
                         valor_atual=f"R$ {salario:,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.'),
                         justificativa="Atualização de dissídio ou mérito"
                     )
-                # Alteração de cargo
                 cargo_ant = str(ant.funcao or "").strip().upper()
                 cargo_novo = cargo.upper()
                 if cargo_ant and cargo_novo and cargo_ant != cargo_novo:
@@ -367,15 +407,19 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
             situacao__icontains='PJ',
         ).count()
 
-        cpfs_anteriores = set(colabs_ant_dict.keys()) if colabs_ant_dict else set()
-        ultimo_dia = calendar.monthrange(lote.ano, lote.mes)[1]
-        inativados = marcar_ausentes_do_lote_como_inativos(
-            cpfs_presentes=cpfs_importados | set(
-                MovimentacaoColaborador.objects.filter(lote=lote).values_list('cpf', flat=True)
-            ),
-            cpfs_anteriores=cpfs_anteriores,
-            data_ref=date(lote.ano, lote.mes, ultimo_dia),
-        )
+        inativados = 0
+        if atualiza_sot:
+            cpfs_anteriores = set(colabs_ant_dict.keys()) if colabs_ant_dict else set()
+            ultimo_dia = calendar.monthrange(lote.ano, lote.mes)[1]
+            inativados = marcar_ausentes_do_lote_como_inativos(
+                cpfs_presentes=cpfs_importados | set(
+                    MovimentacaoColaborador.objects.filter(lote=lote).values_list('cpf', flat=True)
+                ),
+                cpfs_anteriores=cpfs_anteriores,
+                data_ref=date(lote.ano, lote.mes, ultimo_dia),
+            )
+        # A base viva segue o lote de competência mais recente, mesmo se o arquivo for de um mês antigo.
+        backfill_ativo_do_ultimo_lote()
 
         return {
             'success': True,
@@ -386,6 +430,193 @@ def import_movimentacao_mensal(lote: LoteMovimentacaoRH, file_bytes: bytes, user
             'total': len(novos_objs) + pjs_in_lote,
             'aba': best_sheet_name,
         }
+
+
+def _fmt_data(value) -> str:
+    if not value:
+        return ''
+    return value.strftime('%d/%m/%Y')
+
+
+def _competencia_anterior(mes: int, ano: int) -> tuple[int, int]:
+    if mes <= 1:
+        return 12, ano - 1
+    return mes - 1, ano
+
+
+def preview_movimentacao_mensal(mes: int, ano: int, file_bytes: bytes) -> dict:
+    """Calcula a prévia das movimentações sem gravar lote, SoT ou inconsistências."""
+    from .models import ColaboradorPJ
+    from .pj_sync_service import (
+        SITUACAO_PJ,
+        format_salario_br,
+        pj_ativo_na_competencia,
+        salario_e_overrides_para_competencia,
+    )
+
+    linhas, aba = ler_planilha_movimentacao(file_bytes, mes, ano)
+    atuais = {}
+    for item in linhas:
+        atuais[item['cpf']] = {
+            'cpf': item['cpf'],
+            'nome': item['nome'],
+            'filial': item['filial'],
+            'funcao': item['cargo'],
+            'situacao': item['situacao'],
+            'salario': item['salario'],
+            'dataAdmissao': _fmt_data(item['data_admissao']),
+            'categoria': definir_categoria_colaborador(item['cargo']) or '',
+            'origem': 'planilha',
+        }
+
+    pjs_injetados = []
+    for pj in ColaboradorPJ.objects.prefetch_related('historico').all():
+        cpf_pj = chave_cpf(pj.cpf)
+        if not cpf_pj or atuais.get(cpf_pj):
+            continue
+        if not pj_ativo_na_competencia(pj, ano, mes):
+            continue
+        salario, cargo, filial = salario_e_overrides_para_competencia(pj, ano, mes)
+        cargo_norm = str(cargo).strip().upper() if cargo else ''
+        atuais[cpf_pj] = {
+            'cpf': cpf_pj,
+            'nome': pj.nome,
+            'filial': filial or '',
+            'funcao': cargo_norm,
+            'situacao': SITUACAO_PJ,
+            'salario': salario,
+            'dataAdmissao': _fmt_data(pj.data_admissao),
+            'categoria': definir_categoria_colaborador(cargo_norm) or '',
+            'origem': 'pj',
+        }
+        pjs_injetados.append({
+            'cpf': cpf_pj,
+            'nome': pj.nome,
+            'filial': filial or '',
+            'funcao': cargo_norm,
+        })
+
+    cpfs_desconsiderados = {
+        chave_cpf(cpf) for cpf in Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True)
+    }
+    atuais_visiveis = {
+        cpf: row for cpf, row in atuais.items() if cpf not in cpfs_desconsiderados
+    }
+
+    mes_ant, ano_ant = _competencia_anterior(mes, ano)
+    lote_anterior = LoteMovimentacaoRH.objects.filter(mes=mes_ant, ano=ano_ant).first()
+    anteriores = {}
+    if lote_anterior:
+        for colab in lote_anterior.colaboradores.all():
+            chave = chave_cpf(colab.cpf)
+            if chave and chave not in cpfs_desconsiderados:
+                anteriores[chave] = colab
+
+    cpfs_atuais = set(atuais_visiveis)
+    cpfs_anteriores = set(anteriores)
+    novos = sorted(
+        [atuais_visiveis[cpf] for cpf in (cpfs_atuais - cpfs_anteriores)],
+        key=lambda row: (row['nome'] or '').upper(),
+    )
+    desligados = []
+    for cpf in sorted(cpfs_anteriores - cpfs_atuais, key=lambda c: (anteriores[c].nome or '').upper()):
+        ant = anteriores[cpf]
+        desligados.append({
+            'cpf': chave_cpf(ant.cpf) or ant.cpf,
+            'nome': ant.nome,
+            'filial': ant.filial or '',
+            'funcao': ant.funcao or '',
+            'dataAdmissao': _fmt_data(ant.data_admissao),
+            'salario': ant.salario,
+            'categoria': ant.categoria or '',
+        })
+
+    lote_base = (
+        LoteMovimentacaoRH.objects.filter(Q(ano__lt=ano) | Q(ano=ano, mes__lt=mes))
+        .order_by('-ano', '-mes')
+        .first()
+    )
+    base_alteracoes = {}
+    if lote_base:
+        base_alteracoes = {chave_cpf(c.cpf): c for c in lote_base.colaboradores.all()}
+
+    alteracoes = []
+    for item in linhas:
+        cpf = item['cpf']
+        if cpf in cpfs_desconsiderados or cpf not in base_alteracoes:
+            continue
+        ant = base_alteracoes[cpf]
+        if float(item['salario']) != float(ant.salario or 0):
+            alteracoes.append({
+                'cpf': cpf,
+                'nome': item['nome'],
+                'tipo': 'salario',
+                'tipoDisplay': 'Alteração de Salário',
+                'valorAnterior': format_salario_br(ant.salario),
+                'valorAtual': format_salario_br(item['salario']),
+                'justificativa': 'Atualização de dissídio ou mérito',
+            })
+        cargo_ant = str(ant.funcao or '').strip().upper()
+        cargo_novo = (item['cargo'] or '').upper()
+        if cargo_ant and cargo_novo and cargo_ant != cargo_novo:
+            alteracoes.append({
+                'cpf': cpf,
+                'nome': item['nome'],
+                'tipo': 'cargo',
+                'tipoDisplay': 'Alteração de Cargo',
+                'valorAnterior': ant.funcao,
+                'valorAtual': item['cargo'],
+                'justificativa': 'Alteração de Cargo/Promoção',
+            })
+
+    cpfs_planilha = {item['cpf'] for item in linhas}
+    for pj in ColaboradorPJ.objects.prefetch_related('historico').all():
+        cpf_pj = chave_cpf(pj.cpf)
+        if not cpf_pj or cpf_pj in cpfs_planilha or cpf_pj in cpfs_desconsiderados:
+            continue
+        if not pj_ativo_na_competencia(pj, ano, mes):
+            continue
+        if not pj_ativo_na_competencia(pj, ano_ant, mes_ant):
+            continue
+        salario_atual, _, _ = salario_e_overrides_para_competencia(pj, ano, mes)
+        salario_ant, _, _ = salario_e_overrides_para_competencia(pj, ano_ant, mes_ant)
+        if Decimal(salario_atual or 0) == Decimal(salario_ant or 0):
+            continue
+        alteracoes.append({
+            'cpf': cpf_pj,
+            'nome': pj.nome,
+            'tipo': 'salario',
+            'tipoDisplay': 'Alteração de Salário',
+            'valorAnterior': format_salario_br(salario_ant),
+            'valorAtual': format_salario_br(salario_atual),
+            'justificativa': 'Alteração salarial PJ',
+        })
+
+    alteracoes.sort(key=lambda row: (row['nome'] or '').upper())
+
+    lote_existente = LoteMovimentacaoRH.objects.filter(mes=mes, ano=ano).first()
+    return {
+        'aba': aba,
+        'mes': mes,
+        'ano': ano,
+        'substituiLoteExistente': bool(lote_existente),
+        'loteAnterior': (
+            {'mes': lote_anterior.mes, 'ano': lote_anterior.ano}
+            if lote_anterior else None
+        ),
+        'totais': {
+            'planilha': len(linhas),
+            'ativos': len(atuais_visiveis),
+            'novos': len(novos),
+            'desligados': len(desligados),
+            'alteracoes': len(alteracoes),
+            'pjs': len(pjs_injetados),
+        },
+        'novos': novos,
+        'desligados': desligados,
+        'alteracoes': alteracoes,
+        'pjsInjetados': pjs_injetados,
+    }
 
 
 def import_movimentacao_lote_completo(file_bytes: bytes, user) -> dict:
@@ -429,6 +660,8 @@ def import_movimentacao_lote_completo(file_bytes: bytes, user) -> dict:
             ano = int(a_val)
         except (ValueError, TypeError):
             continue
+        if mes < 1 or mes > 12 or ano < 2000 or ano > 2100:
+            continue
             
         key = (ano, mes)
         if key not in periodos:
@@ -457,15 +690,21 @@ def import_movimentacao_lote_completo(file_bytes: bytes, user) -> dict:
             
             colabs_ant_dict = {}
             if lote_ant:
-                colabs_ant_dict = {c.cpf: c for c in lote_ant.colaboradores.all()}
+                colabs_ant_dict = {chave_cpf(c.cpf): c for c in lote_ant.colaboradores.all()}
                 
-            novos_objs = []
-            cpfs_importados = set()
-            
+            por_cpf = {}
             for row in periodos[(ano, mes)]:
                 cpf = clean_cpf(row[col_cpf])
                 if not cpf:
                     continue
+                por_cpf[cpf] = row
+            if not por_cpf:
+                raise ValueError(f'O período {mes:02d}/{ano} não contém colaboradores com CPF válido.')
+
+            novos_objs = []
+            cpfs_importados = set()
+
+            for cpf, row in por_cpf.items():
                 cpfs_importados.add(cpf)
                 
                 nome = str(row[col_nome] or '').strip() if col_nome is not None else ""
@@ -551,6 +790,7 @@ def import_movimentacao_lote_completo(file_bytes: bytes, user) -> dict:
             registros_total += len(novos_objs)
 
     pj_sync = sync_todos_pjs()
+    backfill_ativo_do_ultimo_lote()
     pjs_total = MovimentacaoColaborador.objects.filter(situacao__icontains='PJ').count()
     registros_total += pjs_total
 

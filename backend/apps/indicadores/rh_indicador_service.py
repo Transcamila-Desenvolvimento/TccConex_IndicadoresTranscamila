@@ -18,6 +18,7 @@ from decimal import Decimal
 from django.db.models import Q
 
 from apps.rh.models import Colaborador, LoteMovimentacaoRH, MovimentacaoColaborador
+from apps.rh.utils import chave_cpf
 
 _MESES_ABREV = [
     '', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
@@ -170,7 +171,11 @@ def _colaboradores_filtrados(
     cargos: tuple[str, ...] = (),
     filiais_permitidas: list[str] | None = None,
 ):
-    qs = lote.colaboradores.exclude(cpf__in=excluidos)
+    ids_visiveis = [
+        item.pk for item in lote.colaboradores.all()
+        if chave_cpf(item.cpf) not in excluidos
+    ]
+    qs = lote.colaboradores.filter(pk__in=ids_visiveis)
     if filial:
         qs = qs.filter(filial=filial)
     elif filiais_permitidas:
@@ -335,9 +340,11 @@ def build_rh_movimentacao_payload(params, filiais_permitidas: list[str] | None =
     for indice, lote in enumerate(todos_lotes):
         lote_anterior_por_id[lote.id] = todos_lotes[indice - 1] if indice > 0 else None
 
-    excluidos = set(
-        Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True)
-    )
+    excluidos = {
+        chave_cpf(cpf)
+        for cpf in Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True)
+        if chave_cpf(cpf)
+    }
 
     filtro_lote = {
         'filial': filial,
@@ -352,15 +359,15 @@ def build_rh_movimentacao_payload(params, filiais_permitidas: list[str] | None =
     movimentacoes = []
     for lote in lotes_periodo:
         colaboradores_lote = list(_colaboradores_filtrados(lote, **filtro_lote))
-        cpfs_atual = {c.cpf for c in colaboradores_lote}
+        cpfs_atual = {chave_cpf(c.cpf) for c in colaboradores_lote}
 
         lote_ant = lote_anterior_por_id.get(lote.id)
         if lote_ant is not None:
             colaboradores_anterior = list(_colaboradores_filtrados(lote_ant, **filtro_lote))
-            cpfs_anterior = {c.cpf for c in colaboradores_anterior}
-            lista_admitidos = [c for c in colaboradores_lote if c.cpf not in cpfs_anterior]
+            cpfs_anterior = {chave_cpf(c.cpf) for c in colaboradores_anterior}
+            lista_admitidos = [c for c in colaboradores_lote if chave_cpf(c.cpf) not in cpfs_anterior]
             # Desligado não aparece no lote atual: os dados vêm do último lote em que constava.
-            lista_desligados = [c for c in colaboradores_anterior if c.cpf not in cpfs_atual]
+            lista_desligados = [c for c in colaboradores_anterior if chave_cpf(c.cpf) not in cpfs_atual]
             admitidos = len(lista_admitidos)
             desligados = len(lista_desligados)
             for tipo, lista in (('ADMITIDO', lista_admitidos), ('DESLIGADO', lista_desligados)):
@@ -476,10 +483,16 @@ def build_rh_movimentacao_export(
     if not lote:
         raise ValueError('Nenhum lote encontrado para o período informado.')
 
-    excluidos = set(
-        Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True)
-    )
-    colaboradores = lote.colaboradores.exclude(cpf__in=excluidos)
+    excluidos = {
+        chave_cpf(cpf)
+        for cpf in Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True)
+        if chave_cpf(cpf)
+    }
+    ids_visiveis = [
+        item.pk for item in lote.colaboradores.all()
+        if chave_cpf(item.cpf) not in excluidos
+    ]
+    colaboradores = lote.colaboradores.filter(pk__in=ids_visiveis)
     if filiais_permitidas:
         colaboradores = colaboradores.filter(filial__in=filiais_permitidas)
     colaboradores = colaboradores.order_by('filial', 'categoria', 'nome')

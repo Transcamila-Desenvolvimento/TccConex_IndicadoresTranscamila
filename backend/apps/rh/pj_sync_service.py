@@ -93,7 +93,11 @@ def _motivo_historico_competencia(pj: ColaboradorPJ, ano: int, mes: int) -> str:
 
 def sync_alteracao_salarial_pj(pj: ColaboradorPJ, lote: LoteMovimentacaoRH, salario_atual) -> None:
     """Gera/atualiza a linha em Alterações quando o salário do PJ mudou vs. o mês anterior."""
-    qs = InconsistenciaColaborador.objects.filter(lote=lote, cpf=pj.cpf, tipo='salario')
+    from .utils import chave_cpf
+
+    qs = InconsistenciaColaborador.objects.filter(lote=lote, tipo='salario').filter(
+        cpf__in={pj.cpf, chave_cpf(pj.cpf)}
+    )
     prev_ano, prev_mes = competencia_anterior(lote.ano, lote.mes)
     if not pj_ativo_na_competencia(pj, prev_ano, prev_mes):
         qs.delete()
@@ -116,7 +120,7 @@ def sync_alteracao_salarial_pj(pj: ColaboradorPJ, lote: LoteMovimentacaoRH, sala
     qs.delete()
     InconsistenciaColaborador.objects.create(
         lote=lote,
-        cpf=pj.cpf,
+        cpf=chave_cpf(pj.cpf) or pj.cpf,
         nome=pj.nome,
         tipo='salario',
         valor_anterior=format_salario_br(anterior),
@@ -130,9 +134,26 @@ def _linha_e_clt(mov: MovimentacaoColaborador) -> bool:
     return 'PJ' not in situacao
 
 
+def _movimentacao_por_cpf(lote: LoteMovimentacaoRH, cpf: str) -> MovimentacaoColaborador | None:
+    """Localiza a linha do lote pelo CPF, com ou sem máscara."""
+    from .utils import chave_cpf
+
+    chave = chave_cpf(cpf)
+    encontrado = None
+    for mov in MovimentacaoColaborador.objects.filter(lote=lote):
+        if chave_cpf(mov.cpf) == chave:
+            if encontrado is None or _linha_e_clt(mov):
+                encontrado = mov
+            if _linha_e_clt(mov):
+                break
+    return encontrado
+
+
 @transaction.atomic
 def sync_pj_nos_lotes(pj: ColaboradorPJ) -> dict:
     """Projeta o PJ em todos os lotes importados conforme admissão/demissão/histórico."""
+    from .utils import chave_cpf
+
     pj = ColaboradorPJ.objects.prefetch_related('historico').get(pk=pj.pk)
     lotes = list(LoteMovimentacaoRH.objects.all())
     upserted = 0
@@ -140,7 +161,7 @@ def sync_pj_nos_lotes(pj: ColaboradorPJ) -> dict:
     skipped_clt = 0
 
     for lote in lotes:
-        existente = MovimentacaoColaborador.objects.filter(lote=lote, cpf=pj.cpf).first()
+        existente = _movimentacao_por_cpf(lote, pj.cpf)
 
         if existente and _linha_e_clt(existente):
             skipped_clt += 1
@@ -152,7 +173,9 @@ def sync_pj_nos_lotes(pj: ColaboradorPJ) -> dict:
             if existente and not _linha_e_clt(existente):
                 existente.delete()
                 removed += 1
-            InconsistenciaColaborador.objects.filter(lote=lote, cpf=pj.cpf, tipo='salario').delete()
+            InconsistenciaColaborador.objects.filter(lote=lote, tipo='salario').filter(
+                cpf__in={pj.cpf, chave_cpf(pj.cpf)}
+            ).delete()
             continue
 
         salario, cargo, filial = salario_e_overrides_para_competencia(pj, lote.ano, lote.mes)
@@ -179,7 +202,7 @@ def sync_pj_nos_lotes(pj: ColaboradorPJ) -> dict:
         else:
             MovimentacaoColaborador.objects.create(
                 lote=lote,
-                cpf=pj.cpf,
+                cpf=chave_cpf(pj.cpf) or pj.cpf,
                 **defaults,
             )
         upserted += 1
@@ -206,10 +229,20 @@ def sync_todos_pjs() -> dict:
 
 def remove_pj_de_todos_lotes(cpf: str) -> int:
     """Remove linhas ATIVO (PJ) do CPF em todos os lotes (não toca linhas CLT)."""
-    qs = MovimentacaoColaborador.objects.filter(cpf=cpf, situacao__icontains='PJ')
-    lote_ids = list(qs.values_list('lote_id', flat=True))
-    count = qs.count()
-    qs.delete()
+    from .utils import chave_cpf
+
+    chave = chave_cpf(cpf)
+    qs = MovimentacaoColaborador.objects.filter(situacao__icontains='PJ')
+    ids = [mov.pk for mov in qs if chave_cpf(mov.cpf) == chave]
+    lote_ids = list(
+        MovimentacaoColaborador.objects.filter(pk__in=ids).values_list('lote_id', flat=True)
+    )
+    count = len(ids)
+    MovimentacaoColaborador.objects.filter(pk__in=ids).delete()
     if lote_ids:
-        InconsistenciaColaborador.objects.filter(cpf=cpf, tipo='salario', lote_id__in=lote_ids).delete()
+        InconsistenciaColaborador.objects.filter(
+            tipo='salario',
+            lote_id__in=lote_ids,
+            cpf__in={cpf, chave},
+        ).delete()
     return count
