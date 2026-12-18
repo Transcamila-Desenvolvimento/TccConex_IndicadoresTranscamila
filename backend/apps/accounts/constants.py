@@ -34,7 +34,7 @@ FILIAIS_QUADRO = ['Ibiporã (Matriz)', 'Rondonópolis', 'Paranaguá', 'Porto Ale
 
 # Departamentos escolhidos no quadro de funcionários.
 # Mantém paridade com frontend/src/constants/filiais.ts (DEPARTAMENTOS_QUADRO).
-DEPARTAMENTOS_QUADRO = ['Administrativo', 'Logística', 'Frota', 'Gerencia', 'Motoristas']
+DEPARTAMENTOS_QUADRO = ['Administrativo', 'Operacional', 'Logística', 'Frota', 'Gerencia', 'Motoristas']
 
 # Indicadores/abas liberáveis individualmente no ambiente Indicadores.
 # Mantém paridade com frontend/src/constants/indicadores.ts.

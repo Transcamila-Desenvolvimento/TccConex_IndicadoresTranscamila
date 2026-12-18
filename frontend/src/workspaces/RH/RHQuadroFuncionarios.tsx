@@ -9,7 +9,7 @@ import {
   useFiliaisQuadroRH,
   useQuadroFuncionariosRH,
 } from '../../hooks/useRH';
-import type { FuncionarioQuadro } from '../../types/domain';
+import type { FuncionarioQuadro, StatusQuadroRH } from '../../types/domain';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -22,6 +22,13 @@ const STATUS_QUADRO_BADGE: Record<FuncionarioQuadro['statusQuadro'], { label: st
   afastado: { label: 'Afastado', classe: 'is-revisao-pendente' },
   desligado: { label: 'Desligado', classe: 'is-rascunho' },
 };
+
+const STATUS_QUADRO_FILTRO: StatusQuadroRH[] = ['ativo', 'afastado', 'desligado'];
+
+function rotuloFiltroStatus(selecionados: StatusQuadroRH[]) {
+  if (selecionados.length === 0 || selecionados.length === STATUS_QUADRO_FILTRO.length) return 'Todos os status';
+  return selecionados.map((item) => STATUS_QUADRO_BADGE[item].label).join(', ');
+}
 
 function statusDoQuadro(funcionario: FuncionarioQuadro): FuncionarioQuadro['statusQuadro'] {
   if (funcionario.statusQuadro) return funcionario.statusQuadro;
@@ -245,7 +252,9 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [filial, setFilial] = useState('');
-  const [status, setStatus] = useState('');
+  const [departamento, setDepartamento] = useState('');
+  const [status, setStatus] = useState<StatusQuadroRH[]>(['ativo']);
+  const [statusAberto, setStatusAberto] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -256,10 +265,14 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const filiaisQuery = useFiliaisQuadroRH();
   // Filtro = exatamente como no relatório/Excel (sem nomes canônicos misturados).
   const filiaisFiltro = filiaisQuery.data ?? [];
+  const statusConsulta = status.length === 0 || status.length === STATUS_QUADRO_FILTRO.length
+    ? undefined
+    : status.join(',');
   const quadroQuery = useQuadroFuncionariosRH({
     search: buscaAplicada || undefined,
     filial: filial || undefined,
-    statusQuadro: status || undefined,
+    departamento: departamento || undefined,
+    statusQuadro: statusConsulta,
     page,
     pageSize,
   });
@@ -283,11 +296,21 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
 
   useEffect(() => {
     const fechar = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement).closest('.reports-dropdown-wrapper')) setAcoesAbertas(false);
+      const alvo = event.target as HTMLElement;
+      if (!alvo.closest('.reports-dropdown-wrapper')) setAcoesAbertas(false);
+      if (!alvo.closest('.rh-quadro-status-picker')) setStatusAberto(false);
     };
     document.addEventListener('click', fechar);
     return () => document.removeEventListener('click', fechar);
   }, []);
+
+  const alternarStatus = (valor: StatusQuadroRH) => {
+    setStatus((atual) => (
+      atual.includes(valor) ? atual.filter((item) => item !== valor) : [...atual, valor]
+    ));
+    setPage(1);
+    setSelecionados([]);
+  };
 
   const irParaPagina = (proxima: number) => {
     setPage(proxima);
@@ -349,15 +372,43 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
           </select>
           <select
             className="rh-period-select"
-            value={status}
-            onChange={(event) => { setStatus(event.target.value); setPage(1); setSelecionados([]); }}
-            aria-label="Status"
+            value={departamento}
+            onChange={(event) => { setDepartamento(event.target.value); setPage(1); setSelecionados([]); }}
+            aria-label="Departamento"
           >
-            <option value="">Todos</option>
-            <option value="ativo">Ativo</option>
-            <option value="afastado">Afastado</option>
-            <option value="desligado">Desligado</option>
+            <option value="">Todos os departamentos</option>
+            {DEPARTAMENTOS_QUADRO.map((nome) => (
+              <option key={nome} value={nome}>{nome}</option>
+            ))}
+            <option value="__vazio__">Sem departamento</option>
           </select>
+          <div className="rh-quadro-status-picker">
+            <button
+              type="button"
+              className="rh-period-select rh-quadro-status-trigger"
+              aria-label="Status"
+              aria-expanded={statusAberto}
+              aria-haspopup="listbox"
+              onClick={() => setStatusAberto((aberto) => !aberto)}
+            >
+              <span>{rotuloFiltroStatus(status)}</span>
+              <i className="bi bi-chevron-down" aria-hidden="true" />
+            </button>
+            {statusAberto && (
+              <div className="rh-quadro-status-panel" role="listbox" aria-multiselectable="true">
+                {STATUS_QUADRO_FILTRO.map((valor) => (
+                  <label key={valor} className="rh-quadro-status-option">
+                    <input
+                      type="checkbox"
+                      checked={status.includes(valor)}
+                      onChange={() => alternarStatus(valor)}
+                    />
+                    <span>{STATUS_QUADRO_BADGE[valor].label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <div className="reports-filter-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <span className="reports-records-count"><strong>{total}</strong> Funcionários</span>

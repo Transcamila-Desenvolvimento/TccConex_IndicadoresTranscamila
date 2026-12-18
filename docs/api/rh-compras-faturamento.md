@@ -22,7 +22,7 @@ Router e tipo lido na view:
 | `pjs/` | `ColaboradorPJViewSet` | `ModelViewSet` |
 | `cargos/` | `CargoMappingViewSet` | `ModelViewSet` |
 | `colaboradores/` | `ColaboradorViewSet` | `ModelViewSet` (base viva SoT; `inativar`/`reativar`) |
-| `quadro/` | `FuncionarioQuadroViewSet` | Proxy sobre `Colaborador` (compat). `departamento` aceita só `DEPARTAMENTOS_QUADRO` ou vazio. A lista aceita `statusQuadro` (`ativo`, `afastado`, `desligado`) e devolve `statusQuadro` calculado. `PATCH`/`POST` com `statusQuadro=afastado` grava `ativo=True` e `situacao='AFASTADO TEMP.'` |
+| `quadro/` | `FuncionarioQuadroViewSet` | Proxy sobre `Colaborador` (compat). `departamento` aceita só `DEPARTAMENTOS_QUADRO` ou vazio. A lista aceita `departamento` (valor oficial ou `__vazio__`) e `statusQuadro` (`ativo`, `afastado`, `desligado`), inclusive vários status separados por vírgula, e devolve `statusQuadro` calculado. `PATCH`/`POST` com `statusQuadro=afastado` grava `ativo=True` e `situacao='AFASTADO TEMP.'` |
 | `historico-salarial/` | `HistoricoSalarialViewSet` | `ReadOnlyModelViewSet` |
 | `alteracoes/` | `InconsistenciaColaboradorViewSet` | `ModelViewSet` |
 | `documentos/` | `DocumentoRHViewSet` | `ModelViewSet` |

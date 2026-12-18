@@ -18618,6 +18618,53 @@ button.mkt-drive-browser-row:hover {
   opacity: 0.6;
 }
 
+.rh-quadro-status-picker {
+  position: relative;
+}
+
+.rh-quadro-status-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 148px;
+  cursor: pointer;
+}
+
+.rh-quadro-status-trigger .bi {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.rh-quadro-status-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 100%;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+.rh-quadro-status-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rh-quadro-status-option:hover {
+  background: #f8fafc;
+}
+
 /* Movimentação do mês — colunas com largura mínima para não esmagar CPF/datas */
 .rh-mov-table-card .table-container:has(.rh-mov-table) {
   overflow-x: auto;

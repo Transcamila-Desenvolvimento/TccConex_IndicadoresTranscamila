@@ -297,6 +297,7 @@ export function useQuadroFuncionariosRH(params: {
   filial?: string;
   ativo?: boolean;
   statusQuadro?: string;
+  departamento?: string;
   page?: number;
   pageSize?: number;
 }) {
