@@ -4,7 +4,8 @@ import openpyxl
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
+import tempfile
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -24,6 +25,7 @@ from apps.rh.models import (
 )
 from apps.rh.pj_sync_service import sync_pj_nos_lotes
 from apps.rh.import_service import clean_cpf, _pick_sheet_for_lote
+from apps.rh.utils import situacao_indica_afastado
 from apps.rh.views import _meses_afastado
 import openpyxl
 from io import BytesIO
@@ -41,6 +43,7 @@ def _build_xlsx_bytes(rows) -> bytes:
     return buffer.getvalue()
 
 
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class ImportarMovimentacaoMensalTests(TestCase):
     """Regressão: importar_arquivo salvava o upload no FileField antes de lê-lo,
     o que esvaziava o stream (Storage.save() consome o arquivo até o EOF) e fazia
@@ -93,6 +96,244 @@ class ImportarMovimentacaoMensalTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn('error', response.data)
+
+    def test_preview_arquivo_nao_grava_e_lista_movimentacoes(self):
+        lote_ant = LoteMovimentacaoRH.objects.create(
+            mes=10, ano=2026, usuario=self.user, data_importacao=timezone.now(),
+        )
+        MovimentacaoColaborador.objects.create(
+            lote=lote_ant, cpf='12345678900', nome='Fulano de Tal',
+            salario=Decimal('2000.00'), funcao='Motorista', filial='Ibiporã (Matriz)',
+        )
+        MovimentacaoColaborador.objects.create(
+            lote=lote_ant, cpf='11122233344', nome='Saiu da Empresa',
+            salario=Decimal('1800.00'), funcao='Auxiliar', filial='Rondonópolis',
+        )
+
+        upload = SimpleUploadedFile(
+            'ativos.xlsx',
+            self.xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.client.post(
+            '/api/rh/lotes/preview_arquivo/',
+            data={'mes': 11, 'ano': 2026, 'arquivo': upload},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(LoteMovimentacaoRH.objects.filter(mes=11, ano=2026).exists())
+        self.assertEqual(response.data['totais']['novos'], 1)
+        self.assertEqual(response.data['totais']['desligados'], 1)
+        self.assertEqual(response.data['totais']['alteracoes'], 1)
+        self.assertEqual(response.data['novos'][0]['cpf'], '98765432100')
+        self.assertEqual(response.data['desligados'][0]['cpf'], '11122233344')
+        self.assertEqual(response.data['alteracoes'][0]['tipo'], 'salario')
+
+    def test_preview_arquivo_sem_arquivo_retorna_erro_400(self):
+        response = self.client.post(
+            '/api/rh/lotes/preview_arquivo/',
+            data={'mes': 11, 'ano': 2026},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('error', response.data)
+
+    def test_preview_mes_novo_nao_grava_lote(self):
+        upload = SimpleUploadedFile(
+            'ativos.xlsx',
+            self.xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.client.post(
+            '/api/rh/lotes/preview_arquivo/',
+            data={'mes': 12, 'ano': 2026, 'arquivo': upload},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(response.data['substituiLoteExistente'])
+        self.assertFalse(LoteMovimentacaoRH.objects.filter(mes=12, ano=2026).exists())
+        self.assertEqual(response.data['totais']['ativos'], 2)
+
+    def test_importar_arquivo_invalido_nao_cria_lote(self):
+        upload = SimpleUploadedFile(
+            'ativos.xlsx',
+            b'nao-e-xlsx',
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 12, 'ano': 2026, 'arquivo': upload},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(LoteMovimentacaoRH.objects.filter(mes=12, ano=2026).exists())
+
+    def test_importar_mes_invalido_retorna_400(self):
+        upload = SimpleUploadedFile(
+            'ativos.xlsx',
+            self.xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 13, 'ano': 2026, 'arquivo': upload},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('error', response.data)
+
+    def test_reimportar_mes_antigo_nao_troca_quadro_do_lote_mais_recente(self):
+        from apps.rh.models import Colaborador
+
+        recente = SimpleUploadedFile(
+            'junho.xlsx',
+            self.xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        antigo_bytes = _build_xlsx_bytes([
+            ['C.P.F.', 'Nome', 'Salario', 'Filial', 'Desc. Cargo', 'Situacao'],
+            ['111.444.777-35', 'Somente Maio', '1800.00', 'Rondonópolis', 'Auxiliar', 'ATIVO'],
+        ])
+        antigo = SimpleUploadedFile(
+            'maio.xlsx',
+            antigo_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        junho = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 6, 'ano': 2026, 'arquivo': recente},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(junho.status_code, 200, junho.data)
+        maio = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 5, 'ano': 2026, 'arquivo': antigo},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(maio.status_code, 200, maio.data)
+        self.assertTrue(Colaborador.objects.filter(cpf='12345678900', ativo=True).exists())
+        self.assertTrue(Colaborador.objects.filter(cpf='98765432100', ativo=True).exists())
+        self.assertFalse(Colaborador.objects.filter(cpf='11144477735', ativo=True).exists())
+
+    def test_import_nao_copia_departamento_da_planilha(self):
+        xlsx = _build_xlsx_bytes([
+            ['C.P.F.', 'Nome', 'Salario', 'Filial', 'Desc. Cargo', 'Desc. Depto.', 'Situacao'],
+            ['123.456.789-00', 'Fulano de Tal', '2500.50', 'Ibiporã (Matriz)', 'Motorista', 'GESTAO DE CONDUTORES', 'ATIVO'],
+        ])
+        upload = SimpleUploadedFile(
+            'ativos.xlsx',
+            xlsx,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 11, 'ano': 2026, 'arquivo': upload},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        colab = Colaborador.objects.get(cpf='12345678900')
+        self.assertEqual(colab.departamento or '', '')
+
+        colab.departamento = 'Motoristas'
+        colab.save(update_fields=['departamento'])
+        upload_de_novo = SimpleUploadedFile(
+            'ativos.xlsx',
+            xlsx,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        reimport = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 11, 'ano': 2026, 'arquivo': upload_de_novo},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(reimport.status_code, 200, reimport.data)
+        colab.refresh_from_db()
+        self.assertEqual(colab.departamento, 'Motoristas')
+
+    def test_planilha_sem_cpf_nao_apaga_lote_existente(self):
+        upload_ok = SimpleUploadedFile(
+            'ativos.xlsx',
+            self.xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        criado = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 11, 'ano': 2026, 'arquivo': upload_ok},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(criado.status_code, 200, criado.data)
+        vazia = SimpleUploadedFile(
+            'vazia.xlsx',
+            _build_xlsx_bytes([['C.P.F.', 'Nome', 'Salario', 'Filial', 'Desc. Cargo', 'Situacao']]),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.client.post(
+            '/api/rh/lotes/importar_arquivo/',
+            data={'mes': 11, 'ano': 2026, 'arquivo': vazia},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 400)
+        lote = LoteMovimentacaoRH.objects.get(mes=11, ano=2026)
+        self.assertEqual(MovimentacaoColaborador.objects.filter(lote=lote).count(), 2)
+
+    def test_preview_compara_cpf_com_e_sem_mascara(self):
+        lote_ant = LoteMovimentacaoRH.objects.create(
+            mes=10, ano=2026, usuario=self.user, data_importacao=timezone.now(),
+        )
+        MovimentacaoColaborador.objects.create(
+            lote=lote_ant, cpf='123.456.789-00', nome='Fulano de Tal',
+            salario=Decimal('2000.00'), funcao='Motorista', filial='Ibiporã (Matriz)',
+        )
+        upload = SimpleUploadedFile(
+            'ativos.xlsx',
+            self.xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.client.post(
+            '/api/rh/lotes/preview_arquivo/',
+            data={'mes': 11, 'ano': 2026, 'arquivo': upload},
+            format='multipart',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['totais']['novos'], 1)
+        self.assertEqual(response.data['totais']['desligados'], 0)
+        self.assertEqual(response.data['novos'][0]['cpf'], '98765432100')
+
+    def test_dashboard_compara_cpf_com_e_sem_mascara(self):
+        lote_ant = LoteMovimentacaoRH.objects.create(
+            mes=10, ano=2026, usuario=self.user, data_importacao=timezone.now(),
+        )
+        MovimentacaoColaborador.objects.create(
+            lote=lote_ant, cpf='123.456.789-00', nome='Fulano de Tal',
+            salario=Decimal('2500.50'), funcao='Motorista', filial='Ibiporã (Matriz)',
+        )
+        lote = LoteMovimentacaoRH.objects.create(
+            mes=11, ano=2026, usuario=self.user, data_importacao=timezone.now(),
+        )
+        MovimentacaoColaborador.objects.create(
+            lote=lote, cpf='12345678900', nome='Fulano de Tal',
+            salario=Decimal('2500.50'), funcao='Motorista', filial='Ibiporã (Matriz)',
+        )
+        response = self.client.get(
+            f'/api/rh/movimentacoes/dashboard_summary/?loteId={lote.id}',
+            **auth_headers(self.user, 'RH'),
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['totais']['admitidos'], 0)
+        self.assertEqual(response.data['totais']['desligados'], 0)
 
 
 class EnviarEmailMovimentacaoTests(TestCase):
@@ -392,6 +633,12 @@ class CleanCpfImportTests(TestCase):
         self.assertIsNone(clean_cpf(''))
         self.assertIsNone(clean_cpf(None))
 
+    def test_situacao_indica_afastado_para_frota(self):
+        self.assertTrue(situacao_indica_afastado('AFASTADO TEMP.'))
+        self.assertTrue(situacao_indica_afastado('AFASTADO INSS'))
+        self.assertFalse(situacao_indica_afastado('SITUACAO NORMAL'))
+        self.assertFalse(situacao_indica_afastado('FERIAS'))
+
     def test_pick_sheet_prioriza_mes_e_ano_do_lote(self):
         wb = openpyxl.Workbook()
         # remove default
@@ -456,12 +703,12 @@ class PjSyncNosLotesTests(TestCase):
         )
         self.assertEqual(response.status_code, 201, response.data)
 
-        self.assertNotIn('555.555.555-55', self._cpfs_no_lote(1))
-        self.assertNotIn('555.555.555-55', self._cpfs_no_lote(2))
-        self.assertIn('555.555.555-55', self._cpfs_no_lote(3))
-        self.assertIn('555.555.555-55', self._cpfs_no_lote(4))
+        self.assertNotIn('55555555555', self._cpfs_no_lote(1))
+        self.assertNotIn('55555555555', self._cpfs_no_lote(2))
+        self.assertIn('55555555555', self._cpfs_no_lote(3))
+        self.assertIn('55555555555', self._cpfs_no_lote(4))
 
-        mov_mar = MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='555.555.555-55')
+        mov_mar = MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='55555555555')
         self.assertEqual(mov_mar.situacao, 'ATIVO (PJ)')
         self.assertEqual(Decimal(mov_mar.salario), Decimal('5000.00'))
 
@@ -479,23 +726,23 @@ class PjSyncNosLotesTests(TestCase):
         sync_pj_nos_lotes(pj)
 
         self.assertEqual(
-            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[2], cpf=pj.cpf).salario),
+            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[2], cpf='66666666666').salario),
             Decimal('4000.00'),
         )
         self.assertEqual(
-            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf=pj.cpf).salario),
+            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='66666666666').salario),
             Decimal('4500.00'),
         )
         self.assertEqual(
-            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[4], cpf=pj.cpf).salario),
+            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[4], cpf='66666666666').salario),
             Decimal('4500.00'),
         )
-        alt_mar = InconsistenciaColaborador.objects.get(lote=self.lotes[3], cpf=pj.cpf, tipo='salario')
+        alt_mar = InconsistenciaColaborador.objects.get(lote=self.lotes[3], cpf='66666666666', tipo='salario')
         self.assertEqual(alt_mar.justificativa, 'Alteração salarial PJ')
         self.assertIn('4.000', alt_mar.valor_anterior.replace('\xa0', ' '))
         self.assertIn('4.500', alt_mar.valor_atual.replace('\xa0', ' '))
         self.assertFalse(
-            InconsistenciaColaborador.objects.filter(lote=self.lotes[2], cpf=pj.cpf, tipo='salario').exists()
+            InconsistenciaColaborador.objects.filter(lote=self.lotes[2], cpf='66666666666', tipo='salario').exists()
         )
         # Histórico legado sem motivo continua editável se o salário não mudar.
         entry = ColaboradorPJHistorico.objects.get(pj=pj, ano=2026, mes=3)
@@ -525,10 +772,10 @@ class PjSyncNosLotesTests(TestCase):
         )
         self.assertEqual(response.status_code, 201, response.data)
 
-        self.assertIn('777.777.777-77', self._cpfs_no_lote(1))
-        self.assertIn('777.777.777-77', self._cpfs_no_lote(2))
-        self.assertNotIn('777.777.777-77', self._cpfs_no_lote(3))
-        self.assertNotIn('777.777.777-77', self._cpfs_no_lote(4))
+        self.assertIn('77777777777', self._cpfs_no_lote(1))
+        self.assertIn('77777777777', self._cpfs_no_lote(2))
+        self.assertNotIn('77777777777', self._cpfs_no_lote(3))
+        self.assertNotIn('77777777777', self._cpfs_no_lote(4))
 
     def test_nao_sobrescreve_linha_clt_do_mesmo_cpf(self):
         MovimentacaoColaborador.objects.create(
@@ -562,9 +809,9 @@ class PjSyncNosLotesTests(TestCase):
         self.assertEqual(mov.nome, 'CLT Existente')
         self.assertEqual(Decimal(mov.salario), Decimal('2000.00'))
         # Em meses sem CLT, o PJ entra normalmente
-        self.assertIn('888.888.888-88', self._cpfs_no_lote(1))
+        self.assertIn('88888888888', self._cpfs_no_lote(1))
         self.assertEqual(
-            MovimentacaoColaborador.objects.get(lote=self.lotes[1], cpf='888.888.888-88').situacao,
+            MovimentacaoColaborador.objects.get(lote=self.lotes[1], cpf='88888888888').situacao,
             'ATIVO (PJ)',
         )
 
@@ -603,7 +850,7 @@ class PjSyncNosLotesTests(TestCase):
         )
         self.assertEqual(patch.status_code, 200, patch.data)
 
-        mov = MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='121.212.212-12')
+        mov = MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='12121221212')
         self.assertEqual(mov.categoria, 'ADMINISTRATIVO')
         self.assertEqual(mov.funcao, 'CARGO TESTE PJ')
 
@@ -646,10 +893,10 @@ class PjSyncNosLotesTests(TestCase):
         )
         self.assertEqual(hist.status_code, 201, hist.data)
         self.assertEqual(
-            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='999.999.999-99').salario),
+            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='99999999999').salario),
             Decimal('1500.00'),
         )
-        alt = InconsistenciaColaborador.objects.get(lote=self.lotes[3], cpf='999.999.999-99', tipo='salario')
+        alt = InconsistenciaColaborador.objects.get(lote=self.lotes[3], cpf='99999999999', tipo='salario')
         self.assertEqual(alt.justificativa, 'Atualização de dissídio ou mérito')
         self.assertEqual(alt.get_tipo_display(), 'Alteração de Salário')
 
@@ -662,10 +909,10 @@ class PjSyncNosLotesTests(TestCase):
         )
         self.assertEqual(patch.status_code, 200, patch.data)
         self.assertEqual(
-            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='999.999.999-99').salario),
+            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='99999999999').salario),
             Decimal('800.00'),
         )
-        alt = InconsistenciaColaborador.objects.get(lote=self.lotes[3], cpf='999.999.999-99', tipo='salario')
+        alt = InconsistenciaColaborador.objects.get(lote=self.lotes[3], cpf='99999999999', tipo='salario')
         self.assertEqual(alt.justificativa, 'Redução salarial por governança')
         self.assertIn('800', alt.valor_atual)
 
@@ -675,14 +922,15 @@ class PjSyncNosLotesTests(TestCase):
         )
         self.assertEqual(delete.status_code, 204)
         self.assertEqual(
-            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='999.999.999-99').salario),
+            Decimal(MovimentacaoColaborador.objects.get(lote=self.lotes[3], cpf='99999999999').salario),
             Decimal('1000.00'),
         )
         self.assertFalse(
-            InconsistenciaColaborador.objects.filter(lote=self.lotes[3], cpf='999.999.999-99', tipo='salario').exists()
+            InconsistenciaColaborador.objects.filter(lote=self.lotes[3], cpf='99999999999', tipo='salario').exists()
         )
 
 
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class DocumentoRHTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -1024,38 +1272,6 @@ class QuadroFuncionariosTests(TestCase):
         self.assertEqual(response.data['count'], 0)
         self.assertEqual(response.data['results'], [])
 
-    def test_quadro_separa_ativo_e_afastado(self):
-        headers = auth_headers(self.user, 'RH')
-        Colaborador.objects.create(
-            cpf='11122233344',
-            matricula='11122233',
-            nome_completo='Motorista Ativo',
-            filial='MATRIZ',
-            cargo='MOTORISTA TRUCK I',
-            departamento='Motoristas',
-            situacao='ATIVO',
-            ativo=True,
-        )
-        Colaborador.objects.create(
-            cpf='55566677788',
-            matricula='55566677',
-            nome_completo='Motorista Afastado',
-            filial='MATRIZ',
-            cargo='MOTORISTA TRUCK I',
-            departamento='Motoristas',
-            situacao='AFASTADO TEMP.',
-            ativo=True,
-        )
-        ativos = self.client.get('/api/rh/quadro/?ativo=true', **headers)
-        self.assertEqual(ativos.status_code, 200, ativos.data)
-        self.assertEqual([item['nomeCompleto'] for item in ativos.data['results']], ['Motorista Ativo'])
-        self.assertEqual(ativos.data['results'][0].get('situacao'), 'ATIVO')
-
-        afastados = self.client.get('/api/rh/quadro/?ativo=afastado', **headers)
-        self.assertEqual(afastados.status_code, 200, afastados.data)
-        self.assertEqual([item['nomeCompleto'] for item in afastados.data['results']], ['Motorista Afastado'])
-        self.assertIn('AFASTADO', (afastados.data['results'][0].get('situacao') or '').upper())
-
     def test_cadastra_edita_ativa_e_inativa(self):
         headers = auth_headers(self.user, 'RH')
         criado = self.client.post(
@@ -1109,6 +1325,27 @@ class QuadroFuncionariosTests(TestCase):
         )
         self.assertEqual(com_departamento.status_code, 200, com_departamento.data)
         self.assertEqual(com_departamento.data['departamento'], 'Logística')
+
+        afastado = self.client.patch(
+            f'/api/rh/quadro/{funcionario_id}/',
+            {'statusQuadro': 'afastado'},
+            format='json',
+            **headers,
+        )
+        self.assertEqual(afastado.status_code, 200, afastado.data)
+        self.assertTrue(afastado.data['ativo'])
+        self.assertEqual(afastado.data['statusQuadro'], 'afastado')
+        self.assertEqual(afastado.data['situacao'], 'AFASTADO TEMP.')
+
+        voltou_ativo = self.client.patch(
+            f'/api/rh/quadro/{funcionario_id}/',
+            {'statusQuadro': 'ativo'},
+            format='json',
+            **headers,
+        )
+        self.assertEqual(voltou_ativo.status_code, 200, voltou_ativo.data)
+        self.assertEqual(voltou_ativo.data['statusQuadro'], 'ativo')
+        self.assertEqual(voltou_ativo.data['situacao'], 'SITUACAO NORMAL')
 
         departamento_invalido = self.client.patch(
             f'/api/rh/quadro/{funcionario_id}/',
@@ -1251,6 +1488,27 @@ class QuadroFuncionariosTests(TestCase):
         nomes_inativos = [item['nomeCompleto'] for item in so_inativos.data['results']]
         self.assertIn('Inativo Com Admissão', nomes_inativos)
         self.assertNotIn('Ativo Sem Data', nomes_inativos)
+        self.assertEqual(so_inativos.data['results'][0]['statusQuadro'], 'desligado')
+
+        afastado = Colaborador.objects.create(
+            cpf='39053344705',
+            matricula='39053344',
+            nome_completo='Afastado Temporario',
+            filial='Ibiporã (Matriz)',
+            cargo='Motorista',
+            situacao='AFASTADO TEMP.',
+            ativo=True,
+        )
+        lista_afastados = self.client.get('/api/rh/quadro/?statusQuadro=afastado', **headers)
+        self.assertEqual(lista_afastados.status_code, 200, lista_afastados.data)
+        self.assertEqual([item['nomeCompleto'] for item in lista_afastados.data['results']], ['Afastado Temporario'])
+        self.assertEqual(lista_afastados.data['results'][0]['statusQuadro'], 'afastado')
+
+        lista_ativos = self.client.get('/api/rh/quadro/?statusQuadro=ativo', **headers)
+        nomes_ativos = [item['nomeCompleto'] for item in lista_ativos.data['results']]
+        self.assertIn('Ativo Sem Data', nomes_ativos)
+        self.assertNotIn('Afastado Temporario', nomes_ativos)
+        self.assertNotIn(afastado.nome_completo, [item['nomeCompleto'] for item in so_inativos.data['results']])
 
     def test_sem_a_aba_nao_lista_o_quadro(self):
         response = self.client.get('/api/rh/quadro/', **auth_headers(self.sem_aba, 'RH'))

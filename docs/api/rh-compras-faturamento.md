@@ -22,7 +22,7 @@ Router e tipo lido na view:
 | `pjs/` | `ColaboradorPJViewSet` | `ModelViewSet` |
 | `cargos/` | `CargoMappingViewSet` | `ModelViewSet` |
 | `colaboradores/` | `ColaboradorViewSet` | `ModelViewSet` (base viva SoT; `inativar`/`reativar`) |
-| `quadro/` | `FuncionarioQuadroViewSet` | Proxy sobre `Colaborador` (compat). Query `ativo`: `true` (sem afastados), `afastado`, `false`. Resposta inclui `situacao` |
+| `quadro/` | `FuncionarioQuadroViewSet` | Proxy sobre `Colaborador` (compat). `departamento` aceita só `DEPARTAMENTOS_QUADRO` ou vazio. A lista aceita `statusQuadro` (`ativo`, `afastado`, `desligado`) e devolve `statusQuadro` calculado. `PATCH`/`POST` com `statusQuadro=afastado` grava `ativo=True` e `situacao='AFASTADO TEMP.'` |
 | `historico-salarial/` | `HistoricoSalarialViewSet` | `ReadOnlyModelViewSet` |
 | `alteracoes/` | `InconsistenciaColaboradorViewSet` | `ModelViewSet` |
 | `documentos/` | `DocumentoRHViewSet` | `ModelViewSet` |
@@ -33,7 +33,8 @@ Ações confirmadas em `LoteMovimentacaoRHViewSet`:
 | Método | Caminho | Efeito |
 |---|---|---|
 | POST | `lotes/prepare_import/` | `mes` e `ano` no corpo. `get_or_create` do lote. Responde 200 |
-| POST | `lotes/importar_arquivo/` | Multipart: `mes`, `ano` e `arquivo`. Sem arquivo, 400. Sincroniza SoT |
+| POST | `lotes/preview_arquivo/` | Multipart: `mes`, `ano` e `arquivo`. Calcula novos, desligados e alterações sem gravar o lote. Vale para mês novo e para substituição. Sem arquivo, mês inválido ou planilha sem CPF válido, 400 |
+| POST | `lotes/importar_arquivo/` | Multipart: `mes`, `ano` e `arquivo`. Sem arquivo, mês inválido ou planilha sem CPF válido, 400. Só grava o lote depois de ler a planilha. A base viva fica com o lote de competência mais recente |
 | POST | `lotes/importar_lote/` | Multipart: `arquivo`. Sem arquivo, 400 |
 | POST | `lotes/fechar_mes/` | `mes`, `ano` (e opcional `sobrescrever`). Snapshot dos `Colaborador` ativos |
 | GET | `lotes/exportar_modelo/` | Planilha `.xlsx` com o cabeçalho do modelo |

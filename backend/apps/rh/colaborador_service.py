@@ -15,6 +15,21 @@ from .models import (
     LoteMovimentacaoRH,
     MovimentacaoColaborador,
 )
+from .utils import chave_cpf
+
+
+def colaborador_por_cpf(cpf: str) -> Colaborador | None:
+    """Localiza a base viva pelo CPF, com ou sem máscara."""
+    chave = chave_cpf(cpf)
+    if not chave:
+        return None
+    encontrado = Colaborador.objects.filter(cpf=chave).first()
+    if encontrado:
+        return encontrado
+    for colab in Colaborador.objects.all().only('id', 'cpf'):
+        if chave_cpf(colab.cpf) == chave:
+            return Colaborador.objects.filter(pk=colab.pk).first()
+    return None
 def snapshot_colaborador(colab: Colaborador) -> dict:
     return {
         'cpf': colab.cpf,
@@ -140,9 +155,18 @@ def upsert_colaborador_from_import(
     payload['ativo'] = True
     if salario is not None:
         payload['salario_atual'] = salario
-    colab, created = Colaborador.objects.update_or_create(cpf=cpf, defaults=payload)
+    chave = chave_cpf(cpf) or cpf
+    colab = colaborador_por_cpf(chave)
+    created = colab is None
     if created:
+        colab = Colaborador.objects.create(cpf=chave, **payload)
         registrar_evento(colab, EventoColaborador.TIPO_ADMISSAO, depois=snapshot_colaborador(colab))
+        return colab
+    for campo, valor in payload.items():
+        setattr(colab, campo, valor)
+    if colab.cpf != chave and not Colaborador.objects.filter(cpf=chave).exclude(pk=colab.pk).exists():
+        colab.cpf = chave
+    colab.save()
     return colab
 
 
@@ -158,9 +182,11 @@ def marcar_ausentes_do_lote_como_inativos(
     ativo = somente quem está no lote atual, não só quem sumiu vs o mês anterior.
     """
     del cpfs_anteriores  # legado: comparação só com lote anterior era insuficiente
-    qs = Colaborador.objects.filter(ativo=True).exclude(cpf__in=cpfs_presentes)
+    presentes = {chave_cpf(cpf) for cpf in cpfs_presentes if chave_cpf(cpf)}
     count = 0
-    for colab in qs:
+    for colab in Colaborador.objects.filter(ativo=True):
+        if chave_cpf(colab.cpf) in presentes:
+            continue
         inativar_colaborador(
             colab,
             data_demissao=colab.data_demissao or data_ref,
@@ -241,22 +267,27 @@ def backfill_ativo_do_ultimo_lote() -> dict:
         return {'limpos': limpos, 'ativos': 0}
 
     ativos = 0
+    vistos = set()
     for mov in MovimentacaoColaborador.objects.filter(lote=atual).iterator():
-        colab, _ = Colaborador.objects.get_or_create(
-            cpf=mov.cpf,
-            defaults={
-                'matricula': (mov.cpf or '')[:8],
-                'nome_completo': mov.nome,
-                'filial': mov.filial or '',
-                'cargo': mov.funcao or '',
-                'situacao': mov.situacao or '',
-                'data_admissao': mov.data_admissao,
-                'data_nascimento': mov.data_nascimento,
-                'categoria': mov.categoria,
-                'ativo': True,
-                'salario_atual': mov.salario,
-            },
-        )
+        chave = chave_cpf(mov.cpf) or mov.cpf
+        if not chave or chave in vistos:
+            continue
+        vistos.add(chave)
+        colab = colaborador_por_cpf(chave)
+        if colab is None:
+            colab = Colaborador.objects.create(
+                cpf=chave,
+                matricula=(chave or '')[:8],
+                nome_completo=mov.nome,
+                filial=mov.filial or '',
+                cargo=mov.funcao or '',
+                situacao=mov.situacao or '',
+                data_admissao=mov.data_admissao,
+                data_nascimento=mov.data_nascimento,
+                categoria=mov.categoria,
+                ativo=True,
+                salario_atual=mov.salario,
+            )
         updates = {
             'ativo': True,
             'nome_completo': mov.nome or colab.nome_completo,
@@ -267,6 +298,8 @@ def backfill_ativo_do_ultimo_lote() -> dict:
             'salario_atual': mov.salario if mov.salario is not None else colab.salario_atual,
             'data_demissao': None,
         }
+        if colab.cpf != chave and not Colaborador.objects.filter(cpf=chave).exclude(pk=colab.pk).exists():
+            updates['cpf'] = chave
         if mov.data_admissao and not colab.data_admissao:
             updates['data_admissao'] = mov.data_admissao
         Colaborador.objects.filter(pk=colab.pk).update(**updates)

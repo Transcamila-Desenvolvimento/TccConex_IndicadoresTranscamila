@@ -4,6 +4,19 @@ import unicodedata
 _AFASTADO_TEMP_TOKEN = 'AFASTADO TEMP'
 
 
+def chave_cpf(val) -> str:
+    """Normaliza CPF para comparação entre planilha, lote e cadastro de PJ."""
+    if val is None or val == '':
+        return ''
+    s = str(val).strip()
+    if s.endswith('.0'):
+        s = s[:-2]
+    digits = re.sub(r'\D', '', s)
+    if len(digits) == 11:
+        return digits
+    return digits or str(val or '')
+
+
 def _normalizar_situacao_texto(situacao: str | None) -> str:
     if not situacao:
         return ''

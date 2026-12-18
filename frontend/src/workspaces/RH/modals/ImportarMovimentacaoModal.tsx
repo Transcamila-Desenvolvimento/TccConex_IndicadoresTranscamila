@@ -1,10 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import { useImportarArquivoRH, useLotesRH, getRHErrorMessage } from '../../../hooks/useRH';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  useImportarArquivoRH,
+  usePreviewArquivoRH,
+  useLotesRH,
+  getRHErrorMessage,
+} from '../../../hooks/useRH';
+import type { RHPreviewMovimentacaoResponse } from '../../../types/domain';
 
 const MONTH_NAMES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
+
+type PreviewTab = 'novos' | 'desligados' | 'alteracoes';
 
 interface ImportarMovimentacaoModalProps {
   defaultMes: number;
@@ -12,8 +20,15 @@ interface ImportarMovimentacaoModalProps {
   onClose: () => void;
 }
 
+function formatCpf(value?: string) {
+  const digits = (value || '').replace(/\D/g, '');
+  if (digits.length !== 11) return value || '—';
+  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+}
+
 const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ defaultMes, defaultAno, onClose }) => {
   const importarArquivo = useImportarArquivoRH();
+  const previewArquivo = usePreviewArquivoRH();
   const lotesQuery = useLotesRH();
   const [mes, setMes] = useState(defaultMes);
   const [ano, setAno] = useState(defaultAno);
@@ -22,6 +37,10 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
   const [success, setSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
+  const [preview, setPreview] = useState<RHPreviewMovimentacaoResponse | null>(null);
+  const [previewTab, setPreviewTab] = useState<PreviewTab>('novos');
+  const previewRequestRef = useRef(0);
+  const busy = previewArquivo.isPending || importarArquivo.isPending || (progress >= 0 && !success);
 
   const loteExistente = useMemo(() => {
     const lotes = lotesQuery.data ?? [];
@@ -29,25 +48,53 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
   }, [lotesQuery.data, mes, ano]);
 
   const periodoLabel = `${MONTH_NAMES[mes - 1] ?? mes}/${ano}`;
+  const showingPreview = !!preview && progress === -1 && !success;
 
   const handleDragOver = (e: React.DragEvent) => e.preventDefault();
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     const file = e.dataTransfer.files?.[0];
-    if (file) setSelectedFile(file);
+    if (file) {
+      setSelectedFile(file);
+      setPreview(null);
+    }
   };
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) setSelectedFile(file);
+    if (file) {
+      setSelectedFile(file);
+      setPreview(null);
+    }
+  };
+
+  const handlePreview = () => {
+    if (!selectedFile || previewArquivo.isPending) return;
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
+    const mesPreview = mes;
+    const anoPreview = ano;
+    const filePreview = selectedFile;
+    setErrorMsg(null);
+    previewArquivo.mutateAsync({ mes: mesPreview, ano: anoPreview, file: filePreview })
+      .then((res) => {
+        if (previewRequestRef.current !== requestId) return;
+        setPreview(res);
+        setPreviewTab(res.totais.novos > 0 ? 'novos' : res.totais.desligados > 0 ? 'desligados' : 'alteracoes');
+      })
+      .catch((err: unknown) => {
+        if (previewRequestRef.current !== requestId) return;
+        setPreview(null);
+        setErrorMsg(getRHErrorMessage(err, 'Não foi possível montar a prévia. Verifique o formato da planilha.'));
+      });
   };
 
   const handleStartImport = () => {
-    if (!selectedFile) return;
+    if (!selectedFile || !preview) return;
 
-    if (loteExistente) {
+    if (loteExistente || preview.substituiLoteExistente) {
       const ok = window.confirm(
         `O mês ${periodoLabel} já possui dados importados`
-        + (loteExistente.dataImportacao ? ` (última importação: ${loteExistente.dataImportacao})` : '')
+        + (loteExistente?.dataImportacao ? ` (última importação: ${loteExistente.dataImportacao})` : '')
         + '.\n\nAo continuar, os dados atuais desse período serão substituídos pela nova planilha.\n\nDeseja continuar?',
       );
       if (!ok) return;
@@ -81,20 +128,37 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
     <div
       className="search-backdrop"
       style={{ display: 'flex', zIndex: 3000 }}
-      onClick={(e) => { if (e.target === e.currentTarget && progress === -1) onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}
     >
-      <div className="search-modal-card" style={{ width: '480px', padding: '24px' }}>
+      <div className={`search-modal-card rh-import-modal${showingPreview ? ' rh-import-modal--preview' : ''}`}>
         <div className="search-input-wrapper" style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#1e293b' }}>Importar Relação de Ativos</h3>
-          <span className="search-close-key" style={{ cursor: 'pointer', fontSize: '12px' }} onClick={onClose}>Fechar (X)</span>
+          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#1e293b' }}>
+            {showingPreview ? 'Prévia das movimentações' : 'Importar Relação de Ativos'}
+          </h3>
+          <span
+            className="search-close-key"
+            style={{ cursor: busy ? 'not-allowed' : 'pointer', fontSize: '12px', opacity: busy ? 0.5 : 1 }}
+            onClick={() => { if (!busy) onClose(); }}
+          >
+            Fechar (X)
+          </span>
         </div>
 
-        {progress === -1 && (
+        {progress === -1 && !showingPreview && (
           <>
             <div style={{ display: 'flex', gap: '15px', marginBottom: '16px' }}>
               <div className="login-group" style={{ flex: 1, marginBottom: 0 }}>
                 <label>Mês Referência</label>
-                <select value={mes} onChange={(e) => setMes(Number(e.target.value))}>
+                <select
+                  value={mes}
+                  disabled={previewArquivo.isPending}
+                  onChange={(e) => {
+                    previewRequestRef.current += 1;
+                    setMes(Number(e.target.value));
+                    setPreview(null);
+                    setErrorMsg(null);
+                  }}
+                >
                   {MONTH_NAMES.map((name, idx) => (
                     <option key={name} value={idx + 1}>{name}</option>
                   ))}
@@ -105,7 +169,13 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
                 <input
                   type="number"
                   value={ano}
-                  onChange={(e) => setAno(Number(e.target.value))}
+                  disabled={previewArquivo.isPending}
+                  onChange={(e) => {
+                    previewRequestRef.current += 1;
+                    setAno(Number(e.target.value));
+                    setPreview(null);
+                    setErrorMsg(null);
+                  }}
                 />
               </div>
             </div>
@@ -132,7 +202,7 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
                   <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#475569', lineHeight: 1.45 }}>
                     Já existe movimentação para <strong>{periodoLabel}</strong>
                     {loteExistente.dataImportacao ? `, importada em ${loteExistente.dataImportacao}` : ''}.
-                    Se continuar, os dados atuais desse período serão substituídos. Confira se não é um mês/ano errado antes de processar.
+                    A prévia mostra o que mudaria. Se confirmar, os dados atuais desse período serão substituídos.
                   </p>
                 </div>
               </div>
@@ -177,10 +247,16 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
                   </svg>
                   <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155' }}>{selectedFile.name}</span>
                 </div>
-                <button type="button" onClick={() => setSelectedFile(null)} style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                <button type="button" onClick={() => { setSelectedFile(null); setPreview(null); }} style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
                   Remover
                 </button>
               </div>
+            )}
+
+            {previewArquivo.isPending && (
+              <p style={{ margin: '14px 0 0', fontSize: '12.5px', color: '#475569' }}>
+                Montando prévia das movimentações…
+              </p>
             )}
 
             {errorMsg && (
@@ -189,6 +265,123 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
               </div>
             )}
           </>
+        )}
+
+        {showingPreview && preview && (
+          <div className="rh-import-preview">
+            <p className="rh-import-preview-lead">
+              Conferência de <strong>{periodoLabel}</strong> com a aba <strong>{preview.aba}</strong>
+              {preview.loteAnterior
+                ? ` em relação a ${String(preview.loteAnterior.mes).padStart(2, '0')}/${preview.loteAnterior.ano}`
+                : '. Não há lote do mês anterior para comparar'}.
+              Nada foi gravado ainda.
+            </p>
+
+            {preview.substituiLoteExistente && (
+              <div className="rh-import-preview-alert" role="alert">
+                Este período já tem lote importado. Confirmar substitui os dados atuais.
+              </div>
+            )}
+
+            <div className="rh-import-preview-kpis">
+              <div><span>Ativos na prévia</span><strong>{preview.totais.ativos}</strong></div>
+              <div><span>Novos</span><strong>{preview.totais.novos}</strong></div>
+              <div><span>Desligados</span><strong>{preview.totais.desligados}</strong></div>
+              <div><span>Alterações</span><strong>{preview.totais.alteracoes}</strong></div>
+              {preview.totais.pjs > 0 && (
+                <div><span>PJs a incluir</span><strong>{preview.totais.pjs}</strong></div>
+              )}
+            </div>
+
+            <div className="reports-tabs-bar" style={{ marginBottom: 10 }}>
+              {([
+                ['novos', 'Novos', preview.totais.novos],
+                ['desligados', 'Desligados', preview.totais.desligados],
+                ['alteracoes', 'Alterações', preview.totais.alteracoes],
+              ] as const).map(([id, label, count]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`reports-tab-btn${previewTab === id ? ' active' : ''}`}
+                  onClick={() => setPreviewTab(id)}
+                >
+                  {label} <span className="rh-tab-count">{count}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="rh-import-preview-table-wrap">
+              {previewTab !== 'alteracoes' ? (
+                <table className="erp-table reports-table rh-mov-table">
+                  <thead>
+                    <tr>
+                      <th>Funcionário</th>
+                      <th>CPF</th>
+                      <th>Cargo</th>
+                      <th>Filial</th>
+                      <th>Admissão</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(previewTab === 'novos' ? preview.novos : preview.desligados).length === 0 ? (
+                      <tr><td colSpan={5} className="comercial-browse-empty">Nenhum registro nesta lista.</td></tr>
+                    ) : (
+                      (previewTab === 'novos' ? preview.novos : preview.desligados).map((row) => (
+                        <tr key={`${previewTab}-${row.cpf}`}>
+                          <td>
+                            <div className="rh-mov-func-cell">
+                              <strong>{row.nome}</strong>
+                              {row.origem === 'pj' && <span>PJ</span>}
+                            </div>
+                          </td>
+                          <td>{formatCpf(row.cpf)}</td>
+                          <td>{row.funcao || '—'}</td>
+                          <td>{row.filial || '—'}</td>
+                          <td>{row.dataAdmissao || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="erp-table reports-table rh-mov-table">
+                  <thead>
+                    <tr>
+                      <th>Funcionário</th>
+                      <th>Alteração</th>
+                      <th>Anterior</th>
+                      <th>Atual</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.alteracoes.length === 0 ? (
+                      <tr><td colSpan={4} className="comercial-browse-empty">Nenhuma alteração detectada.</td></tr>
+                    ) : (
+                      preview.alteracoes.map((row, idx) => (
+                        <tr key={`${row.cpf}-${row.tipo}-${idx}`}>
+                          <td>
+                            <div className="rh-mov-func-cell">
+                              <strong>{row.nome}</strong>
+                              <span>{formatCpf(row.cpf)}</span>
+                            </div>
+                          </td>
+                          <td>{row.tipoDisplay}</td>
+                          <td>{row.valorAnterior || '—'}</td>
+                          <td>{row.valorAtual || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {errorMsg && (
+              <div style={{ marginTop: '14px', padding: '10px 14px', backgroundColor: '#fef2f2', borderRadius: '6px', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '12.5px' }}>
+                {errorMsg}
+              </div>
+            )}
+          </div>
         )}
 
         {progress >= 0 && (
@@ -216,23 +409,49 @@ const ImportarMovimentacaoModal: React.FC<ImportarMovimentacaoModalProps> = ({ d
         )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '24px', borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
-          <button type="button" className="reports-action-btn secondary" onClick={onClose} style={{ fontSize: '12.5px', height: '36px', borderColor: '#cbd5e1' }}>
+          {showingPreview && (
+            <button
+              type="button"
+              className="reports-action-btn secondary"
+              onClick={() => { setPreview(null); setErrorMsg(null); }}
+              style={{ fontSize: '12.5px', height: '36px', borderColor: '#cbd5e1', marginRight: 'auto' }}
+            >
+              Voltar
+            </button>
+          )}
+          <button
+            type="button"
+            className="reports-action-btn secondary"
+            onClick={onClose}
+            disabled={busy}
+            style={{ fontSize: '12.5px', height: '36px', borderColor: '#cbd5e1', opacity: busy ? 0.5 : 1 }}
+          >
             {success ? 'Concluir' : 'Cancelar'}
           </button>
-          {!success && progress === -1 && (
+          {!success && progress === -1 && !showingPreview && (
             <button
               type="button"
               className="reports-action-btn primary"
-              disabled={!selectedFile}
-              onClick={handleStartImport}
+              disabled={!selectedFile || previewArquivo.isPending}
+              onClick={handlePreview}
               style={{
                 fontSize: '12.5px',
                 height: '36px',
-                opacity: selectedFile ? 1 : 0.5,
-                cursor: selectedFile ? 'pointer' : 'not-allowed',
+                opacity: selectedFile && !previewArquivo.isPending ? 1 : 0.5,
+                cursor: selectedFile && !previewArquivo.isPending ? 'pointer' : 'not-allowed',
               }}
             >
-              {loteExistente ? 'Substituir dados do mês' : 'Processar Movimentações'}
+              {previewArquivo.isPending ? 'Gerando prévia…' : 'Ver prévia'}
+            </button>
+          )}
+          {!success && progress === -1 && showingPreview && (
+            <button
+              type="button"
+              className="reports-action-btn primary"
+              onClick={handleStartImport}
+              style={{ fontSize: '12.5px', height: '36px' }}
+            >
+              {preview?.substituiLoteExistente ? 'Confirmar substituição' : 'Confirmar importação'}
             </button>
           )}
         </div>

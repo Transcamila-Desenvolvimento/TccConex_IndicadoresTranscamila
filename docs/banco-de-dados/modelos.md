@@ -106,7 +106,7 @@ erDiagram
 
 ## rh
 
-`Colaborador` (fonte da verdade em tempo real): `cpf` único, `matricula`, `nome_completo`, `empresa`, `filial`, `departamento`, `cargo`, `situacao`, `data_admissao`, `data_demissao`, `telefone`, `nome_lider`, `data_nascimento`, `escolaridade`, `sexo` (`M` ou `F`), `regime` padrão `CLT`, `categoria`, `ativo` (na migração/import = CPFs do último lote), `salario_atual`, `data_atualizacao`, `desconsiderado`.
+`Colaborador` (fonte da verdade em tempo real): `cpf` único, `matricula`, `nome_completo`, `empresa`, `filial`, `departamento` (manual no quadro; valores oficiais em `DEPARTAMENTOS_QUADRO`; o import da planilha não preenche este campo), `cargo`, `situacao`, `data_admissao`, `data_demissao`, `telefone`, `nome_lider`, `data_nascimento`, `escolaridade`, `sexo` (`M` ou `F`), `regime` padrão `CLT`, `categoria`, `ativo` (na migração/import = CPFs do lote de competência mais recente), `salario_atual`, `data_atualizacao`, `desconsiderado`.
 
 `EventoColaborador`: `colaborador` (`CASCADE`), `tipo` (`admissao`/`alteracao`/`inativacao`/`reativacao`/`desligamento`), `data_evento`, `usuario`, `payload_antes`, `payload_depois`, `observacao`.
 

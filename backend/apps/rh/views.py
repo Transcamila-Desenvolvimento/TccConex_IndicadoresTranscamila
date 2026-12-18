@@ -46,8 +46,59 @@ from .import_service import (
     import_movimentacao_mensal,
     import_movimentacao_lote_completo,
     importar_historico_salarial_completo,
+    ler_planilha_movimentacao,
+    preview_movimentacao_mensal,
 )
-from .utils import contar_grupos_situacao, definir_categoria_colaborador, montar_quadro_categorias_pessoal
+from .utils import (
+    chave_cpf,
+    contar_grupos_situacao,
+    definir_categoria_colaborador,
+    montar_quadro_categorias_pessoal,
+)
+
+
+def _mapa_por_cpf(queryset):
+    mapa = {}
+    for item in queryset:
+        chave = chave_cpf(item.cpf)
+        if chave:
+            mapa[chave] = item
+    return mapa
+
+
+def _cpfs_desconsiderados():
+    return {
+        chave_cpf(cpf)
+        for cpf in Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True)
+        if chave_cpf(cpf)
+    }
+
+
+def _visiveis_por_cpf(queryset, cpfs_desconsiderados=None):
+    excluidos = cpfs_desconsiderados if cpfs_desconsiderados is not None else _cpfs_desconsiderados()
+    return {
+        chave: item
+        for chave, item in _mapa_por_cpf(queryset).items()
+        if chave not in excluidos
+    }
+
+
+def _queryset_sem_desconsiderados(queryset, cpfs_desconsiderados=None):
+    visiveis = _visiveis_por_cpf(queryset, cpfs_desconsiderados)
+    return queryset.filter(pk__in=[item.pk for item in visiveis.values()])
+
+
+def _parse_periodo(request):
+    try:
+        mes = int(request.data.get('mes'))
+        ano = int(request.data.get('ano'))
+    except (TypeError, ValueError):
+        return None, None, Response({'error': 'Informe mês e ano válidos.'}, status=status.HTTP_400_BAD_REQUEST)
+    if mes < 1 or mes > 12:
+        return None, None, Response({'error': 'Mês inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+    if ano < 2000 or ano > 2100:
+        return None, None, Response({'error': 'Ano inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+    return mes, ano, None
 
 
 def _parse_emails(value) -> list[str]:
@@ -70,11 +121,15 @@ def _meses_afastado(cpf: str, lote_atual: 'LoteMovimentacaoRH') -> int:
     diferente de afastado."""
     meses = 0
     mes, ano = lote_atual.mes, lote_atual.ano
+    chave = chave_cpf(cpf)
     while True:
         lote_mes = LoteMovimentacaoRH.objects.filter(mes=mes, ano=ano).first()
         if not lote_mes:
             break
-        registro = lote_mes.colaboradores.filter(cpf=cpf).first()
+        registro = next(
+            (item for item in lote_mes.colaboradores.all() if chave_cpf(item.cpf) == chave),
+            None,
+        )
         if not registro or not registro.situacao or 'AFASTADO' not in registro.situacao.upper():
             break
         meses += 1
@@ -111,9 +166,26 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         return Response(LoteMovimentacaoRHSerializer(batch).data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'], parser_classes=[MultiPartParser, FormParser])
+    def preview_arquivo(self, request):
+        mes, ano, erro = _parse_periodo(request)
+        if erro:
+            return erro
+
+        arquivo = request.FILES.get('arquivo')
+        if not arquivo:
+            return Response({'error': 'Arquivo Excel não fornecido.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            res = preview_movimentacao_mensal(mes, ano, arquivo.read())
+            return Response(res, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'], parser_classes=[MultiPartParser, FormParser])
     def importar_arquivo(self, request):
-        mes = int(request.data.get('mes'))
-        ano = int(request.data.get('ano'))
+        mes, ano, erro = _parse_periodo(request)
+        if erro:
+            return erro
         arquivo = request.FILES.get('arquivo')
 
         if not arquivo:
@@ -125,13 +197,22 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         file_bytes = arquivo.read()
         arquivo.seek(0)
 
-        lote, _ = LoteMovimentacaoRH.objects.update_or_create(
-            mes=mes, ano=ano,
-            defaults={'usuario': request.user, 'arquivo': arquivo}
-        )
+        try:
+            ler_planilha_movimentacao(file_bytes, mes, ano)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            res = import_movimentacao_mensal(lote, file_bytes, request.user)
+            with transaction.atomic():
+                lote, _ = LoteMovimentacaoRH.objects.update_or_create(
+                    mes=mes, ano=ano,
+                    defaults={'usuario': request.user, 'data_importacao': timezone.now()},
+                )
+                res = import_movimentacao_mensal(lote, file_bytes, request.user)
+                lote.arquivo = arquivo
+                lote.usuario = request.user
+                lote.data_importacao = timezone.now()
+                lote.save(update_fields=['arquivo', 'usuario', 'data_importacao'])
             record_audit(
                 request.user,
                 'rh.movimentacao.importada',
@@ -211,18 +292,19 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
             return Response({'error': 'Informe ao menos um destinatário.'}, status=status.HTTP_400_BAD_REQUEST)
 
         # 1. Compilar estatísticas para o e-mail
-        cpfs_desconsiderados = set(Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True))
-        colaboradores = lote.colaboradores.exclude(cpf__in=cpfs_desconsiderados)
+        cpfs_desconsiderados = _cpfs_desconsiderados()
+        atuais_por_cpf = _visiveis_por_cpf(lote.colaboradores.all(), cpfs_desconsiderados)
+        colaboradores = lote.colaboradores.filter(pk__in=[item.pk for item in atuais_por_cpf.values()])
         
         mes_ant = 12 if lote.mes == 1 else lote.mes - 1
         ano_ant = lote.ano - 1 if lote.mes == 1 else lote.ano
         lote_ant = LoteMovimentacaoRH.objects.filter(mes=mes_ant, ano=ano_ant).first()
         
-        cpfs_atuais = set(colaboradores.values_list('cpf', flat=True))
-        cpfs_anteriores = set()
+        cpfs_atuais = set(atuais_por_cpf)
+        anteriores_por_cpf = {}
         if lote_ant:
-            colaboradores_ant = lote_ant.colaboradores.exclude(cpf__in=cpfs_desconsiderados)
-            cpfs_anteriores = set(colaboradores_ant.values_list('cpf', flat=True))
+            anteriores_por_cpf = _visiveis_por_cpf(lote_ant.colaboradores.all(), cpfs_desconsiderados)
+        cpfs_anteriores = set(anteriores_por_cpf)
             
         cpfs_novos = cpfs_atuais - cpfs_anteriores
         cpfs_desligados = cpfs_anteriores - cpfs_atuais
@@ -255,7 +337,7 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
             qty = colabs_f.count()
             payroll = colabs_f.aggregate(Sum('salario'))['salario__sum'] or Decimal('0')
             
-            novos_f = colabs_f.filter(cpf__in=cpfs_novos)
+            novos_f = [n for n in colabs_f if chave_cpf(n.cpf) in cpfs_novos]
             for n in novos_f:
                 novos_detalhes.append({
                     'nome': n.nome.upper(),
@@ -265,8 +347,11 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
                 
             des_count = 0
             if lote_ant:
-                des_objs = lote_ant.colaboradores.filter(filial=f_nome, cpf__in=cpfs_desligados)
-                des_count = des_objs.count()
+                des_objs = [
+                    d for d in anteriores_por_cpf.values()
+                    if (d.filial or '') == (f_nome or '') and chave_cpf(d.cpf) in cpfs_desligados
+                ]
+                des_count = len(des_objs)
                 for d in des_objs:
                     desligados_detalhes.append({
                         'nome': d.nome.upper(),
@@ -298,7 +383,7 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
                 'total_payroll_str': format_currency_br(payroll),
                 'avg_age': round(avg_age, 1),
                 'avg_tenure_str': format_tenure(avg_tenure),
-                'novos': novos_f.count(),
+                'novos': len(novos_f),
                 'desligados': des_count,
                 'ativos': situacao_filial['ativos'],
                 'afastados': situacao_filial['afastados'],
@@ -314,7 +399,10 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         avg_tenure_g = sum(total_tempos_geral) / len(total_tempos_geral) if total_tempos_geral else 0
 
         # Alterações (inconsistências)
-        alteracoes = lote.inconsistencias.exclude(cpf__in=cpfs_desconsiderados).order_by('nome')
+        alteracoes = [
+            item for item in lote.inconsistencias.order_by('nome')
+            if chave_cpf(item.cpf) not in cpfs_desconsiderados
+        ]
 
         # Afastados
         afastados_objs = colaboradores.filter(situacao__icontains='AFASTADO').order_by('filial', 'nome')
@@ -323,10 +411,15 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
             f_key = a.filial or 'Não Informada'
             if f_key not in afastados_por_filial:
                 afastados_por_filial[f_key] = []
+            meses = _meses_afastado(a.cpf, lote)
             afastados_por_filial[f_key].append({
                 'nome': a.nome.upper(),
                 'cargo': a.funcao or 'N/I',
                 'situacao': a.situacao or 'AFASTADO',
+                'meses_afastado': meses,
+                'tempo_afastado': (
+                    f'há {meses} mês' if meses == 1 else f'há {meses} meses'
+                ) if meses else '',
             })
 
         # 2. Gerar Anexo Excel
@@ -389,7 +482,7 @@ class LoteMovimentacaoRHViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
 
         folha_historico = []
         for lr in lotes_recentes:
-            colabs_lr = lr.colaboradores.exclude(cpf__in=cpfs_desconsiderados)
+            colabs_lr = _queryset_sem_desconsiderados(lr.colaboradores.all(), cpfs_desconsiderados)
             payroll_lr = colabs_lr.aggregate(Sum('salario'))['salario__sum'] or Decimal('0')
             folha_historico.append({
                 'label': f'{meses_abrev[lr.mes - 1]}/{str(lr.ano)[-2:]}',
@@ -522,8 +615,7 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
             qs = qs.filter(Q(nome__icontains=search) | Q(cpf__icontains=search) | Q(funcao__icontains=search))
             
         # Ocultar desconsiderados
-        cpfs_desconsiderados = set(Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True))
-        qs = qs.exclude(cpf__in=cpfs_desconsiderados)
+        qs = _queryset_sem_desconsiderados(qs)
 
         ordering = self.request.query_params.get('ordering')
         order_fields = _MOVIMENTACAO_ORDERING_MAP.get(ordering, ('nome',))
@@ -582,9 +674,10 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
             })
 
         # Excluir desconsiderados
-        cpfs_desconsiderados = set(Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True))
-        colaboradores = lote.colaboradores.exclude(cpf__in=cpfs_desconsiderados)
-        cpfs_atuais = set(colaboradores.values_list('cpf', flat=True))
+        cpfs_desconsiderados = _cpfs_desconsiderados()
+        colaboradores = lote.colaboradores.all()
+        atuais_por_cpf = _visiveis_por_cpf(colaboradores, cpfs_desconsiderados)
+        cpfs_atuais = set(atuais_por_cpf)
 
         # Buscar lote anterior para comparação
         mes_ant = 12 if lote.mes == 1 else lote.mes - 1
@@ -592,14 +685,18 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
         lote_ant = LoteMovimentacaoRH.objects.filter(mes=mes_ant, ano=ano_ant).first()
         
         cpfs_anteriores = set()
+        anteriores_por_cpf = {}
         colaboradores_ant = MovimentacaoColaborador.objects.none()
         if lote_ant:
-            colaboradores_ant = lote_ant.colaboradores.exclude(cpf__in=cpfs_desconsiderados)
-            cpfs_anteriores = set(colaboradores_ant.values_list('cpf', flat=True))
+            colaboradores_ant = lote_ant.colaboradores.all()
+            anteriores_por_cpf = _visiveis_por_cpf(colaboradores_ant, cpfs_desconsiderados)
+            cpfs_anteriores = set(anteriores_por_cpf)
 
         # 1. Admitidos (Atuais - Anteriores)
         cpfs_novos = cpfs_atuais - cpfs_anteriores
-        novos_qs = colaboradores.filter(cpf__in=cpfs_novos).order_by('nome')
+        novos_qs = colaboradores.filter(
+            pk__in=[atuais_por_cpf[chave].pk for chave in cpfs_novos]
+        ).order_by('nome')
         if novos_search:
             novos_qs = novos_qs.filter(
                 Q(nome__icontains=novos_search) | Q(cpf__icontains=novos_search)
@@ -611,7 +708,9 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
 
         # 2. Desligados (Anteriores - Atuais)
         cpfs_desligados = cpfs_anteriores - cpfs_atuais
-        desligados_qs = colaboradores_ant.filter(cpf__in=cpfs_desligados).order_by('nome')
+        desligados_qs = colaboradores_ant.filter(
+            pk__in=[anteriores_por_cpf[chave].pk for chave in cpfs_desligados]
+        ).order_by('nome')
         if desligados_search:
             desligados_qs = desligados_qs.filter(
                 Q(nome__icontains=desligados_search) | Q(cpf__icontains=desligados_search)
@@ -622,7 +721,12 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
         desligados_data = MovimentacaoColaboradorSerializer(desligados_qs[desligados_start:desligados_start + page_size], many=True).data
 
         # 3. Alterações (Inconsistências registradas no lote)
-        alteracoes_qs = lote.inconsistencias.exclude(cpf__in=cpfs_desconsiderados).order_by('nome')
+        alteracoes_qs = lote.inconsistencias.filter(
+            pk__in=[
+                item.pk for item in lote.inconsistencias.all()
+                if chave_cpf(item.cpf) not in cpfs_desconsiderados
+            ]
+        ).order_by('nome')
         if alteracoes_search:
             tipos_correspondentes = [
                 chave for chave, label in InconsistenciaColaborador.TIPO_CHOICES
@@ -638,13 +742,14 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
 
         # 4. Resumo por Filial
         hoje = date.today()
-        filiais = colaboradores.values_list('filial', flat=True).distinct()
+        colaboradores_visiveis = colaboradores.filter(pk__in=[item.pk for item in atuais_por_cpf.values()])
+        filiais = colaboradores_visiveis.values_list('filial', flat=True).distinct()
         resumo_filiais = []
         idades_geral = []
         tempos_geral = []
 
         for f in filiais:
-            colabs_f = colaboradores.filter(filial=f)
+            colabs_f = colaboradores_visiveis.filter(filial=f)
             total = colabs_f.count()
             
             # Idades e tempos
@@ -663,8 +768,11 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
             avg_age = sum(idades) / len(idades) if idades else 0
             avg_tenure = sum(tempos) / len(tempos) if tempos else 0
             
-            novos_count = colabs_f.filter(cpf__in=cpfs_novos).count()
-            desligados_count = colaboradores_ant.filter(filial=f, cpf__in=cpfs_desligados).count()
+            novos_count = sum(1 for item in colabs_f if chave_cpf(item.cpf) in cpfs_novos)
+            desligados_count = sum(
+                1 for item in anteriores_por_cpf.values()
+                if (item.filial or '') == (f or '') and chave_cpf(item.cpf) in cpfs_desligados
+            )
             payroll = colabs_f.aggregate(Sum('salario'))['salario__sum'] or Decimal('0')
 
             resumo_filiais.append({
@@ -679,10 +787,10 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
 
         avg_age_geral = sum(idades_geral) / len(idades_geral) if idades_geral else 0
         avg_tenure_geral = sum(tempos_geral) / len(tempos_geral) if tempos_geral else 0
-        payroll_geral = colaboradores.aggregate(Sum('salario'))['salario__sum'] or Decimal('0')
+        payroll_geral = colaboradores_visiveis.aggregate(Sum('salario'))['salario__sum'] or Decimal('0')
 
         totais = {
-            'totalColaboradores': colaboradores.count(),
+            'totalColaboradores': colaboradores_visiveis.count(),
             'admitidos': novos_total,
             'desligados': desligados_total,
             'alteracoes': alteracoes_total,
@@ -719,27 +827,38 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
         if not lote:
             return Response({'error': 'Nenhum lote de movimentação encontrado.'}, status=status.HTTP_404_NOT_FOUND)
 
-        cpfs_desconsiderados = set(Colaborador.objects.filter(desconsiderado=True).values_list('cpf', flat=True))
-        colaboradores = lote.colaboradores.exclude(cpf__in=cpfs_desconsiderados)
-        cpfs_atuais = set(colaboradores.values_list('cpf', flat=True))
+        cpfs_desconsiderados = _cpfs_desconsiderados()
+        atuais_por_cpf = _visiveis_por_cpf(lote.colaboradores.all(), cpfs_desconsiderados)
+        colaboradores = lote.colaboradores.filter(pk__in=[item.pk for item in atuais_por_cpf.values()])
+        cpfs_atuais = set(atuais_por_cpf)
 
         mes_ant = 12 if lote.mes == 1 else lote.mes - 1
         ano_ant = lote.ano - 1 if lote.mes == 1 else lote.ano
         lote_ant = LoteMovimentacaoRH.objects.filter(mes=mes_ant, ano=ano_ant).first()
 
-        cpfs_anteriores = set()
+        anteriores_por_cpf = {}
         colaboradores_ant = MovimentacaoColaborador.objects.none()
         if lote_ant:
-            colaboradores_ant = lote_ant.colaboradores.exclude(cpf__in=cpfs_desconsiderados)
-            cpfs_anteriores = set(colaboradores_ant.values_list('cpf', flat=True))
+            anteriores_por_cpf = _visiveis_por_cpf(lote_ant.colaboradores.all(), cpfs_desconsiderados)
+            colaboradores_ant = lote_ant.colaboradores.filter(
+                pk__in=[item.pk for item in anteriores_por_cpf.values()]
+            )
+        cpfs_anteriores = set(anteriores_por_cpf)
 
         cpfs_novos = cpfs_atuais - cpfs_anteriores
         cpfs_desligados = cpfs_anteriores - cpfs_atuais
 
-        novos_qs = colaboradores.filter(cpf__in=cpfs_novos).order_by('filial', 'nome')
-        desligados_qs = colaboradores_ant.filter(cpf__in=cpfs_desligados).order_by('filial', 'nome')
-        alteracoes_qs = lote.inconsistencias.exclude(cpf__in=cpfs_desconsiderados).order_by('nome')
-        colaboradores_por_cpf = {c.cpf: c for c in colaboradores}
+        novos_qs = colaboradores.filter(
+            pk__in=[atuais_por_cpf[chave].pk for chave in cpfs_novos]
+        ).order_by('filial', 'nome')
+        desligados_qs = colaboradores_ant.filter(
+            pk__in=[anteriores_por_cpf[chave].pk for chave in cpfs_desligados]
+        ).order_by('filial', 'nome')
+        alteracoes_qs = [
+            item for item in lote.inconsistencias.order_by('nome')
+            if chave_cpf(item.cpf) not in cpfs_desconsiderados
+        ]
+        colaboradores_por_cpf = atuais_por_cpf
 
         import openpyxl
         from openpyxl.styles import Font, PatternFill, Alignment
@@ -766,7 +885,7 @@ class MovimentacaoColaboradorViewSet(ModuleScopedViewMixin, viewsets.ReadOnlyMod
             ws.append([c.filial or 'Não Informada', c.nome.upper(), c.cpf, 'Demissão', c.funcao or '-', '-', '-', '-'])
 
         for a in alteracoes_qs:
-            colab_atual = colaboradores_por_cpf.get(a.cpf)
+            colab_atual = colaboradores_por_cpf.get(chave_cpf(a.cpf))
             filial = colab_atual.filial if colab_atual else None
             cargo = colab_atual.funcao if colab_atual else None
             ws.append([
@@ -1048,6 +1167,7 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
         search = (self.request.query_params.get('search') or '').strip()
         filial = (self.request.query_params.get('filial') or '').strip()
         ativo = (self.request.query_params.get('ativo') or '').strip().lower()
+        status_quadro = (self.request.query_params.get('statusQuadro') or '').strip().lower()
         if search:
             digitos = re.sub(r'\D', '', search)
             filtro = (
@@ -1062,11 +1182,14 @@ class FuncionarioQuadroViewSet(ModuleScopedViewMixin, viewsets.ModelViewSet):
             qs = qs.filter(filtro)
         if filial:
             qs = qs.filter(filial__iexact=filial)
-        if ativo in ('true', '1', 'ativo'):
-            # Ativos “normais”: no quadro, mas sem situação de afastamento.
-            qs = qs.filter(ativo=True).exclude(situacao__icontains='AFASTADO')
-        elif ativo in ('afastado', 'afastados'):
-            qs = qs.filter(ativo=True, situacao__icontains='AFASTADO')
+        if status_quadro == 'desligado':
+            qs = qs.filter(ativo=False)
+        elif status_quadro == 'afastado':
+            qs = qs.filter(ativo=True, situacao__icontains='AFASTADO TEMP')
+        elif status_quadro == 'ativo':
+            qs = qs.filter(ativo=True).exclude(situacao__icontains='AFASTADO TEMP')
+        elif ativo in ('true', '1', 'ativo'):
+            qs = qs.filter(ativo=True)
         elif ativo in ('false', '0', 'inativo'):
             qs = qs.filter(ativo=False)
         return qs.order_by('filial', 'nome_completo')

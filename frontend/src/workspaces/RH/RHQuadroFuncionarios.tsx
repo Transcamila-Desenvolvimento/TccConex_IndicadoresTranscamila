@@ -4,16 +4,29 @@ import QueryDataPanel from '../../components/QueryDataPanel';
 import { useAsyncQueryState } from '../../hooks/useAsyncQueryState';
 import {
   getRHErrorMessage,
-  useAtivarQuadroFuncionarioRH,
   useAtualizarQuadroFuncionarioRH,
   useCadastrarQuadroFuncionarioRH,
   useFiliaisQuadroRH,
-  useInativarQuadroFuncionarioRH,
   useQuadroFuncionariosRH,
 } from '../../hooks/useRH';
 import type { FuncionarioQuadro } from '../../types/domain';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+function departamentoDoQuadro(value?: string | null) {
+  return DEPARTAMENTOS_QUADRO.includes(value as typeof DEPARTAMENTOS_QUADRO[number]) ? (value as string) : '';
+}
+
+const STATUS_QUADRO_BADGE: Record<FuncionarioQuadro['statusQuadro'], { label: string; classe: string }> = {
+  ativo: { label: 'Ativo', classe: 'is-aprovada' },
+  afastado: { label: 'Afastado', classe: 'is-revisao-pendente' },
+  desligado: { label: 'Desligado', classe: 'is-rascunho' },
+};
+
+function statusDoQuadro(funcionario: FuncionarioQuadro): FuncionarioQuadro['statusQuadro'] {
+  if (funcionario.statusQuadro) return funcionario.statusQuadro;
+  return funcionario.ativo === false ? 'desligado' : 'ativo';
+}
 
 /** Mesmas filiais do último lote/relatório; inclui o valor atual se for edição legada. */
 function opcoesFilialCadastro(filiaisApi: string[] | undefined, atual?: string) {
@@ -39,16 +52,6 @@ function formatCpf(value?: string) {
   const digits = digitosCpf(value);
   if (digits.length !== 11) return value || '—';
   return formatCpfInput(digits);
-}
-
-function statusQuadroLabel(funcionario: FuncionarioQuadro): { label: string; className: string } {
-  if (funcionario.ativo === false) {
-    return { label: 'Inativo', className: 'is-inactive' };
-  }
-  if ((funcionario.situacao || '').toUpperCase().includes('AFASTADO')) {
-    return { label: 'Afastado', className: 'is-warning' };
-  }
-  return { label: 'Ativo', className: 'is-active' };
 }
 
 function cpfValido(value?: string): boolean {
@@ -86,10 +89,13 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
   const [cpfErro, setCpfErro] = useState('');
   const [filial, setFilial] = useState(funcionario?.filial ?? '');
   const [cargo, setCargo] = useState(funcionario?.cargo ?? '');
-  const [departamento, setDepartamento] = useState(funcionario?.departamento ?? '');
+  const [departamento, setDepartamento] = useState(departamentoDoQuadro(funcionario?.departamento));
   const [admissao, setAdmissao] = useState(funcionario?.dataAdmissao ?? '');
   const [demissao, setDemissao] = useState(funcionario?.dataDemissao ?? '');
-  const [ativo, setAtivo] = useState(funcionario?.ativo !== false);
+  const [statusQuadro, setStatusQuadro] = useState<FuncionarioQuadro['statusQuadro']>(
+    funcionario ? statusDoQuadro(funcionario) : 'ativo',
+  );
+  const ativo = statusQuadro !== 'desligado';
   const [erro, setErro] = useState('');
   const opcoesFilial = opcoesFilialCadastro(filiaisQuery.data, funcionario?.filial);
 
@@ -121,6 +127,7 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
       filial: filial.trim(),
       cargo: cargo.trim(),
       departamento,
+      statusQuadro,
       dataAdmissao: admissao || null,
       dataDemissao: ativo ? null : (demissao || null),
       ativo,
@@ -194,15 +201,16 @@ function EditarFuncionarioModal({ funcionario, onClose }: {
             <label htmlFor="quadro-status">Status</label>
             <select
               id="quadro-status"
-              value={ativo ? 'ativo' : 'inativo'}
+              value={statusQuadro}
               onChange={(event) => {
-                const agoraAtivo = event.target.value === 'ativo';
-                setAtivo(agoraAtivo);
-                if (agoraAtivo) setDemissao('');
+                const proximo = event.target.value as FuncionarioQuadro['statusQuadro'];
+                setStatusQuadro(proximo);
+                if (proximo !== 'desligado') setDemissao('');
               }}
             >
               <option value="ativo">Ativo</option>
-              <option value="inativo">Inativo</option>
+              <option value="afastado">Afastado</option>
+              <option value="desligado">Desligado</option>
             </select>
           </div>
           <div className="login-group" style={{ marginBottom: 0 }}>
@@ -243,15 +251,15 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [acoesAbertas, setAcoesAbertas] = useState(false);
   const [formulario, setFormulario] = useState<FuncionarioQuadro | null | 'novo'>(null);
-  const ativar = useAtivarQuadroFuncionarioRH();
-  const inativar = useInativarQuadroFuncionarioRH();
+  const atualizar = useAtualizarQuadroFuncionarioRH();
+  const [salvandoDeptoId, setSalvandoDeptoId] = useState<string | null>(null);
   const filiaisQuery = useFiliaisQuadroRH();
   // Filtro = exatamente como no relatório/Excel (sem nomes canônicos misturados).
   const filiaisFiltro = filiaisQuery.data ?? [];
   const quadroQuery = useQuadroFuncionariosRH({
     search: buscaAplicada || undefined,
     filial: filial || undefined,
-    ativo: status === '' ? undefined : status === 'afastado' ? 'afastado' : status === 'ativo',
+    statusQuadro: status || undefined,
     page,
     pageSize,
   });
@@ -263,7 +271,6 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
   const marcados = linhas.filter((funcionario) => selecionados.includes(funcionario.id));
   const unico = marcados.length === 1 ? marcados[0] : null;
   const todosMarcados = linhas.length > 0 && linhas.every((funcionario) => selecionados.includes(funcionario.id));
-  const alterando = ativar.isPending || inativar.isPending;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -295,16 +302,15 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
     setSelecionados((atual) => (marcado ? [...atual, id] : atual.filter((item) => item !== id)));
   };
 
-  const alternarAtivo = async () => {
-    setAcoesAbertas(false);
-    if (alterando || marcados.length === 0) return;
+  const salvarDepartamento = async (funcionario: FuncionarioQuadro, departamento: string) => {
+    if (departamentoDoQuadro(funcionario.departamento) === departamento) return;
+    setSalvandoDeptoId(funcionario.id);
     try {
-      await Promise.all(marcados.map((funcionario) => (
-        funcionario.ativo === false ? ativar.mutateAsync(funcionario.id) : inativar.mutateAsync(funcionario.id)
-      )));
-      setSelecionados([]);
+      await atualizar.mutateAsync({ id: funcionario.id, payload: { departamento } });
     } catch (falha) {
-      window.alert(getRHErrorMessage(falha, 'Não foi possível alterar o status do funcionário.'));
+      window.alert(getRHErrorMessage(falha, 'Não foi possível salvar o departamento.'));
+    } finally {
+      setSalvandoDeptoId(null);
     }
   };
 
@@ -347,10 +353,10 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
             onChange={(event) => { setStatus(event.target.value); setPage(1); setSelecionados([]); }}
             aria-label="Status"
           >
-            <option value="">Ativos e inativos</option>
+            <option value="">Todos</option>
             <option value="ativo">Ativo</option>
             <option value="afastado">Afastado</option>
-            <option value="inativo">Inativo</option>
+            <option value="desligado">Desligado</option>
           </select>
         </div>
         <div className="reports-filter-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -359,7 +365,7 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
             <button
               type="button"
               className="reports-action-btn secondary"
-              disabled={selecionados.length === 0 || alterando}
+              disabled={!unico}
               onClick={() => setAcoesAbertas((aberto) => !aberto)}
             >
               <span>Ações{selecionados.length > 0 ? ` (${selecionados.length})` : ''}</span>
@@ -381,14 +387,6 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
                   </span>
                 </span>
               )}
-              <span className={`reports-dropdown-item${alterando ? ' is-disabled' : ''}`} onClick={alternarAtivo}>
-                <span className="reports-dropdown-item-left">
-                  <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
-                  </svg>
-                  Ativar / Inativar
-                </span>
-              </span>
             </div>
           </div>
           <button type="button" className="reports-action-btn primary" onClick={() => setFormulario('novo')}>
@@ -451,10 +449,24 @@ const RHQuadroFuncionarios: React.FC<RHQuadroFuncionariosProps> = ({ embedded = 
                       <td className="col-nome">{funcionario.nomeCompleto || '—'}</td>
                       <td className="col-cpf">{formatCpf(funcionario.cpf)}</td>
                       <td className="col-cargo">{funcionario.cargo || '—'}</td>
-                      <td className="col-depto">{funcionario.departamento || '—'}</td>
+                      <td className="col-depto">
+                        <select
+                          className="rh-quadro-depto-select"
+                          value={departamentoDoQuadro(funcionario.departamento)}
+                          disabled={salvandoDeptoId === funcionario.id}
+                          onChange={(event) => salvarDepartamento(funcionario, event.target.value)}
+                          onClick={(event) => event.stopPropagation()}
+                          aria-label={`Departamento de ${funcionario.nomeCompleto}`}
+                        >
+                          <option value="">—</option>
+                          {DEPARTAMENTOS_QUADRO.map((nome) => (
+                            <option key={nome} value={nome}>{nome}</option>
+                          ))}
+                        </select>
+                      </td>
                       <td className="col-status">
-                        <span className={`status-dot-label ${statusQuadroLabel(funcionario).className}`}>
-                          {statusQuadroLabel(funcionario).label}
+                        <span className={`proposta-status-badge ${STATUS_QUADRO_BADGE[statusDoQuadro(funcionario)].classe}`}>
+                          {STATUS_QUADRO_BADGE[statusDoQuadro(funcionario)].label}
                         </span>
                       </td>
                       <td className="col-data">{formatDateBr(funcionario.dataAdmissao)}</td>

@@ -461,7 +461,7 @@
                     <div class="person-row">
                         <span class="person-name">{{ a.nome }}</span>
                         <div class="person-role">{{ a.cargo }}</div>
-                        <div class="person-sub">{{ a.situacao }}</div>
+                        <div class="person-sub">{{ a.situacao }}{% if a.tempo_afastado %} · {{ a.tempo_afastado }}{% endif %}</div>
                     </div>
                     {% endfor %}
                 </div>
