@@ -136,6 +136,8 @@ FUNCOES_POR_AMBIENTE = {
         'excluir-pesquisas',
         'importar-pesquisas',
         'gerenciar-escopos',
+        'iris-ocr-acesso',
+        'iris-ocr-aprovar',
         'gerenciar-auditorias',
         'reabrir-auditoria',
         'reabrir-questionario',

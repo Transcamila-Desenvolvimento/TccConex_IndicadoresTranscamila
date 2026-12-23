@@ -1811,6 +1811,38 @@ export interface SgqClienteOption {
   label: string;
 }
 
+export interface SgqIrisLoteItem {
+  id: string;
+  status?: string;
+  motorista: string;
+  cte: string;
+  dataEntrega: string;
+  dataEntregaBr?: string;
+  notaFiscal: string;
+  cliente: string;
+  clienteLabel?: string;
+  prazoEntrega: string;
+  condicoesMercadoria: string;
+  condicoesVeiculo: string;
+  apresentacaoMotorista: string;
+  atendimentoDispensado: string;
+  clienteRecusouAssinar?: boolean;
+  analise?: string;
+  escopoAnalise?: SgqEscopoAnaliseMap;
+  escopoTexto?: string;
+}
+
+export interface SgqIrisLote {
+  id: string;
+  protocolo: string;
+  filial: string;
+  usuario: string;
+  inclusao: string;
+  status: string;
+  podeAprovar: boolean;
+  itens: SgqIrisLoteItem[];
+}
+
 /** Critérios avaliados na pesquisa (chave camelCase da API → rótulo).
  * `shortLabel` é usado em colunas estreitas de tabela/grade (o rótulo completo fica no `title`). */
 export const SGQ_CRITERIOS = [

@@ -41,6 +41,7 @@ import type {
   ProtocoloImportParams, ProtocoloImportResult,
   SgqPesquisa, SgqPesquisaImportPreview, SgqPesquisaImportResult, SgqPesquisaPayload, SgqPesquisaQueryParams, SgqPesquisaStats,
   SgqClienteOption,
+  SgqIrisLote,
   SgqEscopoAnaliseCadastro,
   SgqEscopoAnaliseOpcaoCadastro,
   SendSgqResumoEmailParams, SendSgqResumoEmailResponse, SgqResumoAnosResponse,
@@ -3237,6 +3238,27 @@ export const apiService = {
   async getSgqLancadores(): Promise<string[]> {
     const { data } = await api.get('/api/sgq/pesquisas-satisfacao/lancadores/');
     return Array.isArray(data) ? data : [];
+  },
+
+  async getSgqIrisLotes(): Promise<{ pendentes: number; lotes: SgqIrisLote[] }> {
+    const { data } = await api.get('/api/sgq/iris-ocr/lotes/');
+    return {
+      pendentes: Number(data?.pendentes) || 0,
+      lotes: Array.isArray(data?.lotes) ? data.lotes : [],
+    };
+  },
+
+  async getSgqIrisPendentes(): Promise<number> {
+    const { data } = await api.get('/api/sgq/iris-ocr/lotes/', { params: { resumo: 1 } });
+    return Number(data?.pendentes) || 0;
+  },
+
+  async aprovarSgqIrisLote(id: string, itens?: string[]): Promise<void> {
+    await api.post(`/api/sgq/iris-ocr/lotes/${id}/aprovar/`, itens ? { itens } : {});
+  },
+
+  async descartarSgqIrisLote(id: string, itens?: string[]): Promise<void> {
+    await api.post(`/api/sgq/iris-ocr/lotes/${id}/descartar/`, itens ? { itens } : {});
   },
 
   async getSgqClientes(params?: { incluirHistorico?: boolean }): Promise<SgqClienteOption[]> {
