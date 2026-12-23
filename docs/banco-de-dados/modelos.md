@@ -174,6 +174,8 @@ Há duas classes `Colaborador`: `rh.Colaborador` e `compras.Colaborador`. São t
 
 `PesquisaSatisfacaoFormDraft` e `AuditoriaFormDraft`: `usuario` (`CASCADE`), `filial`, `version`, `payload` (`JSONField`), `updated_at`. Cada um é único por `usuario` + `filial`.
 
+`IrisOcrLote`: `protocolo` único, `filial`, `indexador` (`PROTECT`), `indexador_nome`, `status` padrão `pendente` (`pendente`, `aprovado` ou `descartado`), `itens` (`JSONField`), `criado_em`, `decidido_em` null, `decidido_por`.
+
 `EscopoAnalise`: `chave` única, `label`, `ordem`, `ativo` padrão verdadeiro. O comentário diz que o catálogo é global para as filiais do SGQ.
 
 `EscopoAnaliseOpcao`: `escopo` (`CASCADE`), `chave`, `label`, `ordem`, `ativo`. Único por `escopo` + `chave`.

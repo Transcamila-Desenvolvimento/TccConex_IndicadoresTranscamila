@@ -11,6 +11,14 @@ from .auditoria_views import (
 from .drive_views import SGQDriveBrowseView, SGQDriveStatusView
 from .matriz_views import DocumentoSGQViewSet, PastaMatrizSGQViewSet
 from .sipoc_views import ProcedimentoSipocSGQViewSet, SetorSipocSGQViewSet
+from .iris_views import (
+    IrisOcrCatalogoView,
+    IrisOcrConciliarView,
+    IrisOcrLoteAprovarView,
+    IrisOcrLoteDescartarView,
+    IrisOcrLotesView,
+    IrisOcrSessaoView,
+)
 from .views import EscopoAnaliseOpcaoViewSet, EscopoAnaliseViewSet, PesquisaSatisfacaoViewSet
 
 router = DefaultRouter()
@@ -30,5 +38,11 @@ router.register('sipoc-procedimentos', ProcedimentoSipocSGQViewSet, basename='sg
 urlpatterns = [
     path('drive/status/', SGQDriveStatusView.as_view(), name='sgq-drive-status'),
     path('drive/browse/', SGQDriveBrowseView.as_view(), name='sgq-drive-browse'),
+    path('iris-ocr/sessao/', IrisOcrSessaoView.as_view(), name='sgq-iris-ocr-sessao'),
+    path('iris-ocr/catalogo/', IrisOcrCatalogoView.as_view(), name='sgq-iris-ocr-catalogo'),
+    path('iris-ocr/conciliar/', IrisOcrConciliarView.as_view(), name='sgq-iris-ocr-conciliar'),
+    path('iris-ocr/lotes/', IrisOcrLotesView.as_view(), name='sgq-iris-ocr-lotes'),
+    path('iris-ocr/lotes/<int:lote_id>/aprovar/', IrisOcrLoteAprovarView.as_view(), name='sgq-iris-ocr-aprovar'),
+    path('iris-ocr/lotes/<int:lote_id>/descartar/', IrisOcrLoteDescartarView.as_view(), name='sgq-iris-ocr-descartar'),
     path('', include(router.urls)),
 ]

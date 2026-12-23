@@ -14,6 +14,14 @@ Cabeçalho: `Authorization: Bearer <jwt>`, `X-Prothon-Environment: SGQ` e `X-Pro
 |---|---|
 | `drive/status/` | `SGQDriveStatusView` |
 | `drive/browse/` | `SGQDriveBrowseView` |
+| `iris-ocr/sessao/` | `IrisOcrSessaoView` |
+| `iris-ocr/catalogo/` | `IrisOcrCatalogoView` |
+| `iris-ocr/conciliar/` | `IrisOcrConciliarView` |
+| `iris-ocr/lotes/` | `IrisOcrLotesView` |
+| `iris-ocr/lotes/<id>/aprovar/` | `IrisOcrLoteAprovarView` |
+| `iris-ocr/lotes/<id>/descartar/` | `IrisOcrLoteDescartarView` |
+
+`GET iris-ocr/lotes/` exige a função `iris-ocr-aprovar` e devolve os lotes pendentes da filial da sessão. Com `resumo=1`, a mesma rota devolve só `pendentes`. A tela de pesquisa consulta esse resumo a cada 20 segundos enquanto a aba está visível, e de novo quando a janela volta ao foco.
 
 ## Router
 

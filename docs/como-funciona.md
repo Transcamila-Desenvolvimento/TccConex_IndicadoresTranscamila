@@ -30,7 +30,7 @@ O [mapa](modulos/mapa.md) lista os treze ambientes. Em resumo, o código organiz
 | Suprimentos | Papelaria, uniformes e cadastros de consumidores, medidas e fornecedores |
 | RH | Movimentações, quadro de funcionários e matriz de documentos |
 | Faturamento | Envio de NF ao cliente, notas de débito e cadastro de cliente desse ambiente |
-| SGQ | Pesquisa de satisfação, documentos, auditorias e SIPOC, por filial |
+| SGQ | Pesquisa de satisfação, lotes IRIS OCR, documentos, auditorias e SIPOC, por filial |
 | Marketing | Home e Calendário editorial (em construção) |
 | Logística | Configurações gerais, entre elas a meta mensal de faturamento |
 | Frota | Olho vivo, desempenho e usuários motoristas, por filial |

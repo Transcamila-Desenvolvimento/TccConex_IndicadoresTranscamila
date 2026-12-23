@@ -14,6 +14,8 @@ Fonte: `ABA_ITEMS`, `GRUPOS_DE_ROTINA` e `SGQWorkspace.tsx`.
 |---|---|---|
 | | Home SGQ | `/sgq` |
 | | Pesquisa de satisfação | `/sgq/pesquisa-satisfacao` |
+
+Na pesquisa de satisfação, quem tem a função `iris-ocr-aprovar` vê no botão Ações a quantidade de lotes IRIS OCR pendentes da filial. Essa quantidade é consultada de novo a cada 20 segundos com a aba visível, e também ao voltar o foco para a janela. Com a aba em segundo plano a consulta periódica para. O item IRIS OCR abre os lotes pendentes. Só o indexador do lote aprova ou descarta. A aprovação grava as pesquisas selecionadas em `PesquisaSatisfacao`.
 | Matriz de conhecimento | Documentos | `/sgq/matriz/documentos` |
 | Matriz de conhecimento | Ecossistema SGQ | `/sgq/matriz/ecossistema` |
 | Auditorias | Visão geral | `/sgq/auditorias/visao-geral` |

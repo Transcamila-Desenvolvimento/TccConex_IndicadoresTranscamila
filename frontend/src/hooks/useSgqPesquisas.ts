@@ -31,6 +31,7 @@ export const SGQ_KEYS = {
   resumoAnos: ['sgq', 'resumo-anos'] as const,
   escoposAnalise: (incluirInativos = false) => ['sgq', 'escopos-analise', incluirInativos] as const,
   userDirectory: ['sgq', 'user-directory'] as const,
+  irisPendentes: (filial: string | null) => ['sgq', 'iris-pendentes', filial] as const,
   all: ['sgq'] as const,
 };
 
@@ -246,6 +247,21 @@ export function useImportSgqPesquisasSpreadsheet() {
         invalidateSgqAndIndicador(queryClient);
       }
     },
+  });
+}
+
+const IRIS_PENDENTES_POLL_MS = 20_000;
+
+/** Consulta só a quantidade de lotes IRIS pendentes, a cada 20s e ao voltar para a aba. */
+export function useSgqIrisPendentes(filial: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: SGQ_KEYS.irisPendentes(filial),
+    queryFn: () => apiService.getSgqIrisPendentes(),
+    enabled: enabled && !!filial,
+    refetchInterval: IRIS_PENDENTES_POLL_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
 }
 

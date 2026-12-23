@@ -70,6 +70,22 @@ export const FUNCAO_ITEMS = [
   },
   {
     module: 'SGQ',
+    aba: 'pesquisa-satisfacao',
+    key: 'iris-ocr-acesso',
+    label: 'Permitir acesso',
+    description: 'Permite entrar no IRIS OCR e fazer a leitura pelo scanner.',
+    group: 'IRIS OCR',
+  },
+  {
+    module: 'SGQ',
+    aba: 'pesquisa-satisfacao',
+    key: 'iris-ocr-aprovar',
+    label: 'Aprovar Lotes',
+    description: 'Permite abrir os lotes pendentes do IRIS OCR. Somente o indexador aprova ou descarta o próprio lote.',
+    group: 'IRIS OCR',
+  },
+  {
+    module: 'SGQ',
     aba: 'auditorias',
     key: 'gerenciar-auditorias',
     label: 'Cadastrar e editar',
@@ -305,6 +321,10 @@ export function funcoesDoModulo(module: string) {
 
 export function funcoesDaAba(module: string, aba: string) {
   return FUNCAO_ITEMS.filter((item) => item.module === module && item.aba === aba);
+}
+
+export function grupoDaFuncao(item: FuncaoItem): string {
+  return 'group' in item ? item.group : '';
 }
 
 export function userHasFuncao(user: User | null, module: string, key: FuncaoKey): boolean {

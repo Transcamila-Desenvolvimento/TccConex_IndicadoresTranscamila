@@ -15,6 +15,7 @@ import {
   useCreateSgqPesquisa,
   useUpdateSgqPesquisa,
   useDeleteSgqPesquisa,
+  useSgqIrisPendentes,
 } from '../../hooks/useSgqPesquisas';
 import QueryDataPanel from '../../components/QueryDataPanel';
 import { useAsyncQueryState } from '../../hooks/useAsyncQueryState';
@@ -23,6 +24,8 @@ import SGQResumoEmailModal from './SGQResumoEmailModal';
 import SGQEscoposAnaliseModal from './SGQEscoposAnaliseModal';
 import { clearLegacySgqLoteDrafts } from './sgqLoteDraft';
 import SGQEscopoAnalisePicker from './SGQEscopoAnalisePicker';
+import SGQIrisOcrModal from './SGQIrisOcrModal';
+import iconeIrisOcr from '../../assets/Icone-Iris-Ocr.png';
 
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
@@ -199,6 +202,14 @@ const SGQPesquisaSatisfacao: React.FC = () => {
   const canDeletePesquisas = userHasFuncao(user, 'SGQ', 'excluir-pesquisas');
   const canMutatePesquisas = canEditPesquisas || canDeletePesquisas;
   const canCadastrarEscopos = userHasFuncao(user, 'SGQ', 'gerenciar-escopos');
+  const canAprovarIris = userHasFuncao(user, 'SGQ', 'iris-ocr-aprovar');
+  const irisPendentesQuery = useSgqIrisPendentes(selectedFilial, canAprovarIris);
+  const irisPendentes = irisPendentesQuery.data ?? 0;
+  const [isIrisModalOpen, setIsIrisModalOpen] = useState(false);
+
+  const atualizarIrisPendentes = () => {
+    void irisPendentesQuery.refetch();
+  };
 
   // Filtros e paginação (server-side)
   const [search, setSearch] = useState('');
@@ -508,7 +519,7 @@ const SGQPesquisaSatisfacao: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '4px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '12px 4px 4px' }}>
       {/* Sugestões de motorista (autocomplete nativo) — compartilhada entre filiais,
           pelo formulário de lançamento, para reduzir o mesmo motorista
           sendo digitado de formas diferentes, sem exigir um cadastro formal deles. */}
@@ -519,19 +530,22 @@ const SGQPesquisaSatisfacao: React.FC = () => {
       </datalist>
 
       {/* Header */}
-      <header className="view-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexShrink: 0 }}>
+      <header className="view-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexShrink: 0, overflow: 'visible' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '6px', height: '22px', backgroundColor: '#118CC4' }}></div>
           <h1 className="view-page-title">Pesquisa de Satisfação</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div className="reports-dropdown-wrapper">
+          <div className="reports-dropdown-wrapper sgq-acoes-wrap">
             <button
               type="button"
-              className="reports-action-btn secondary"
+              className="reports-action-btn secondary sgq-acoes-btn"
               onClick={() => setIsActionsOpen((open) => !open)}
             >
               <span>Ações{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}</span>
+              {canAprovarIris && irisPendentes > 0 && (
+                <span className="sgq-iris-count" aria-label={`${irisPendentes} lote(s) IRIS pendente(s)`}>{irisPendentes}</span>
+              )}
               <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
               </svg>
@@ -582,6 +596,24 @@ const SGQPesquisaSatisfacao: React.FC = () => {
                           <i className="bi bi-list-check" />
                           Escopos de análise
                         </span>
+                      </span>
+                    </>
+                  )}
+                  {canAprovarIris && irisPendentes > 0 && (
+                    <>
+                      <div className="reports-dropdown-divider" />
+                      <span
+                        className="reports-dropdown-item"
+                        onClick={() => {
+                          setIsActionsOpen(false);
+                          setIsIrisModalOpen(true);
+                        }}
+                      >
+                        <span className="reports-dropdown-item-left">
+                          <img className="sgq-iris-menu-icon" src={iconeIrisOcr} alt="" />
+                          IRIS OCR
+                        </span>
+                        <span className="sgq-iris-count sgq-iris-count-inline">{irisPendentes}</span>
                       </span>
                     </>
                   )}
@@ -1117,6 +1149,14 @@ const SGQPesquisaSatisfacao: React.FC = () => {
 
       {isEscoposModalOpen && canCadastrarEscopos && (
         <SGQEscoposAnaliseModal onClose={() => setIsEscoposModalOpen(false)} />
+      )}
+
+      {isIrisModalOpen && canAprovarIris && (
+        <SGQIrisOcrModal
+          revisao={irisPendentesQuery.dataUpdatedAt}
+          onClose={() => setIsIrisModalOpen(false)}
+          onChanged={atualizarIrisPendentes}
+        />
       )}
     </div>
   );

@@ -18,7 +18,7 @@ import {
   normalizeEnvironment,
 } from '../../constants/environments';
 import { INDICADOR_ITEMS, INDICADORES_COM_FILIAL, type IndicadorKey } from '../../constants/indicadores';
-import { funcoesDaAba, funcoesDoModulo, isFuncaoOptIn, type FuncaoKey } from '../../constants/funcoes';
+import { funcoesDaAba, funcoesDoModulo, grupoDaFuncao, isFuncaoOptIn, type FuncaoKey } from '../../constants/funcoes';
 import { abasDoModulo, blocosDeRotina, detalheDaRotina, HOME_ABA_KEY, rotinasConfiguraveisDoModulo } from '../../constants/abas';
 import { branchesForModule } from '../../constants/filiais';
 import QueryDataPanel from '../../components/QueryDataPanel';
@@ -1372,19 +1372,28 @@ const AdminUsersPanel: React.FC = () => {
                                       if (acoesVisiveis.length === 0) return <span className="perm-matrix-muted">Só consulta</span>;
                                       return (
                                         <div className="perm-bloco-acoes">
-                                          {acoesVisiveis.map((fn) => (
-                                            <label key={fn.key} className="perm-check" title={fn.description}>
-                                              <input
-                                                type="checkbox"
-                                                checked={funcaoMarcada(fn.key)}
-                                                onChange={() => {
-                                                  if (filialAtiva) definirFuncaoNaFilial(group.module, fn.key, filialAtiva, branches);
-                                                  else handleToggleFuncao(group.module, fn.key);
-                                                }}
-                                              />
-                                              {fn.label}
-                                            </label>
-                                          ))}
+                                          {acoesVisiveis.map((fn, index) => {
+                                            const grupo = grupoDaFuncao(fn);
+                                            const grupoAnterior = index > 0 ? grupoDaFuncao(acoesVisiveis[index - 1]) : '';
+                                            return (
+                                              <span key={fn.key} style={{ display: 'contents' }}>
+                                                {grupo && grupo !== grupoAnterior ? (
+                                                  <span className="perm-matrix-muted" style={{ width: '100%', fontWeight: 700 }}>{grupo}</span>
+                                                ) : null}
+                                                <label className="perm-check" title={fn.description}>
+                                                  <input
+                                                    type="checkbox"
+                                                    checked={funcaoMarcada(fn.key)}
+                                                    onChange={() => {
+                                                      if (filialAtiva) definirFuncaoNaFilial(group.module, fn.key, filialAtiva, branches);
+                                                      else handleToggleFuncao(group.module, fn.key);
+                                                    }}
+                                                  />
+                                                  {fn.label}
+                                                </label>
+                                              </span>
+                                            );
+                                          })}
                                         </div>
                                       );
                                     };

@@ -609,3 +609,38 @@ class PastaMatrizSGQ(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class IrisOcrLote(models.Model):
+    """Lote lido no IRIS OCR, aguardando aprovação do indexador na pesquisa."""
+
+    STATUS_PENDENTE = 'pendente'
+    STATUS_APROVADO = 'aprovado'
+    STATUS_DESCARTADO = 'descartado'
+    STATUS_CHOICES = [
+        (STATUS_PENDENTE, 'Pendente'),
+        (STATUS_APROVADO, 'Aprovado'),
+        (STATUS_DESCARTADO, 'Descartado'),
+    ]
+
+    protocolo = models.CharField(max_length=40, unique=True)
+    filial = models.CharField(max_length=100)
+    indexador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='iris_ocr_lotes',
+    )
+    indexador_nome = models.CharField(max_length=150)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDENTE)
+    itens = models.JSONField(default=list)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    decidido_em = models.DateTimeField(null=True, blank=True)
+    decidido_por = models.CharField(max_length=150, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Lote IRIS OCR'
+        verbose_name_plural = 'Lotes IRIS OCR'
+        ordering = ['-criado_em', '-id']
+
+    def __str__(self):
+        return f'{self.protocolo} — {self.indexador_nome}'
